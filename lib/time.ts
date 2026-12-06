@@ -70,3 +70,18 @@ export function fmtDateTime(value: When, options: Intl.DateTimeFormatOptions = {
 export function dayLabel(day: string, options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }) {
   return new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { ...options, timeZone: 'UTC' })
 }
+
+// A response that waited on a tablet (offline) is saved under the moment the guest answered, not the
+// moment it was delivered. The value comes from the device's clock, so it is only trusted when it
+// is sane: not in the future, and not older than 30 days. Otherwise returns null (use "now").
+const MAX_QUEUE_AGE_MS = 30 * 24 * 60 * 60 * 1000
+const CLOCK_SKEW_MS = 5 * 60 * 1000
+
+export function sanitizeCapturedAt(value: unknown, now: number = Date.now()): string | null {
+  if (typeof value !== 'string') return null
+  const t = Date.parse(value)
+  if (Number.isNaN(t)) return null
+  if (t > now + CLOCK_SKEW_MS) return null
+  if (t < now - MAX_QUEUE_AGE_MS) return null
+  return new Date(Math.min(t, now)).toISOString()
+}

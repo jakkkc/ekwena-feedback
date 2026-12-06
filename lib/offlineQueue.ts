@@ -55,9 +55,9 @@ export function queuedBillCount(scope: string, bill: string) {
   return getQueue(scope).filter((i) => String(i.payload.bill_number) === bill).length
 }
 
-export function enqueue(id: string, scope: string, payload: Record<string, unknown>) {
+export function enqueue(id: string, scope: string, payload: Record<string, unknown>, capturedAt: number = Date.now()) {
   const items = readAll().filter((i) => i.id !== id)
-  items.push({ id, scope, payload, createdAt: Date.now(), status: 'pending' })
+  items.push({ id, scope, payload, createdAt: capturedAt, status: 'pending' })
   writeAll(items)
 }
 
@@ -69,14 +69,24 @@ export function removeItem(id: string) {
   writeAll(readAll().filter((i) => i.id !== id))
 }
 
-export async function sendPayload(id: string, payload: Record<string, unknown>): Promise<SendResult> {
+// capturedAt is only passed for responses that waited on the tablet, so the server can save them
+// under the time the guest answered. Normal sends leave it out and use the server's own clock.
+export async function sendPayload(
+  id: string,
+  payload: Record<string, unknown>,
+  capturedAt?: number
+): Promise<SendResult> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 15000)
   try {
     const res = await fetch('/api/feedback', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, submission_id: id }),
+      body: JSON.stringify({
+        ...payload,
+        submission_id: id,
+        ...(capturedAt ? { captured_at: new Date(capturedAt).toISOString() } : {}),
+      }),
       signal: controller.signal,
     })
     if (res.ok) return { result: 'sent' }
@@ -97,10 +107,11 @@ export async function submitOrQueue(
   payload: Record<string, unknown>
 ): Promise<{ result: 'sent' | 'queued' | 'conflict'; error?: string }> {
   const id = newSubmissionId()
+  const capturedAt = Date.now()
   const sent = await sendPayload(id, payload)
   if (sent.result === 'sent') return { result: 'sent' }
   if (sent.result === 'conflict') return { result: 'conflict', error: sent.error }
-  enqueue(id, scope, payload)
+  enqueue(id, scope, payload, capturedAt)
   return { result: 'queued' }
 }
 
@@ -116,7 +127,7 @@ export async function flushQueue(scope: string): Promise<{ sent: number; auth: b
       .filter((i) => i.status === 'pending')
       .sort((a, b) => a.createdAt - b.createdAt)
     for (const item of pending) {
-      const r = await sendPayload(item.id, item.payload)
+      const r = await sendPayload(item.id, item.payload, item.createdAt)
       if (r.result === 'sent') {
         removeItem(item.id)
         sent++

@@ -3,6 +3,7 @@ import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
 import { usesGroupName, MAX_RESPONSES_PER_BILL } from '@/lib/venues'
 import { insertFeedback, resolveStaff } from '@/lib/feedbackInsert'
+import { sanitizeCapturedAt } from '@/lib/time'
 
 const HOW_HEARD_OPTIONS = ['online', 'referral', 'repeat_guest', 'other']
 
@@ -39,6 +40,7 @@ export async function POST(req: NextRequest) {
     guest_phone,
     submission_id,
     group_name,
+    captured_at,
   } = body
 
   const grouped = usesGroupName(session.outlet)
@@ -86,6 +88,7 @@ export async function POST(req: NextRequest) {
   }
 
   const staff = await resolveStaff(supabase, served_by_list, served_by)
+  const capturedAt = sanitizeCapturedAt(captured_at)
 
   const { error } = await insertFeedback(supabase, {
     bill_number: grouped ? null : bill_number,
@@ -111,6 +114,8 @@ export async function POST(req: NextRequest) {
     guest_name: guest_name || null,
     guest_phone: guest_phone || null,
     submission_id: submissionId,
+    // Only present for responses that waited on the tablet; otherwise the database's now() applies.
+    ...(capturedAt ? { created_at: capturedAt } : {}),
   })
 
   if (error) {
