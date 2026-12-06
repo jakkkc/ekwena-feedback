@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
 import { getSettings } from '@/lib/settings'
+import { fetchAll } from '@/lib/fetchAll'
 import { staffOf, canonicalise } from '@/lib/staffNames'
 
 type FeedbackRow = {
@@ -77,10 +78,14 @@ export async function GET(req: NextRequest) {
   const groupFilter = searchParams.get('group') || 'all'
 
   const supabase = createServiceClient()
-  const { data, error } = await supabase
-    .from('feedback')
-    .select('*')
-    .order('created_at', { ascending: false })
+  const { data, error } = await fetchAll<FeedbackRow>((from, to) =>
+    supabase
+      .from('feedback')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, to) as never
+  )
 
   if (error || !data) {
     return NextResponse.json({ error: error?.message || 'Failed to load feedback' }, { status: 500 })
