@@ -16,6 +16,7 @@ type Row = {
   served_by: string | null
   served_by_list?: string[] | null
   how_heard?: string | null
+  source?: string | null
   food_rating: number
   service_rating: number
   ambiance_rating: number
@@ -29,7 +30,7 @@ type Row = {
   resolved_at: string | null
 }
 
-type Mode = 'period' | 'branch' | 'outlet' | 'group' | 'daypart' | 'daytype' | 'guest' | 'staff'
+type Mode = 'period' | 'branch' | 'outlet' | 'group' | 'daypart' | 'daytype' | 'guest' | 'source' | 'staff'
 type Side = { value: string; from: string; to: string }
 type Shared = { branch: string; outlet: string; from: string; to: string }
 type Opt = { value: string; label: string }
@@ -42,6 +43,7 @@ const MODES: { key: Mode; label: string }[] = [
   { key: 'daypart', label: 'Time of day' },
   { key: 'daytype', label: 'Weekday vs weekend' },
   { key: 'guest', label: 'New vs repeat guests' },
+  { key: 'source', label: 'Tablet vs Guest QR' },
   { key: 'staff', label: 'Staff vs staff' },
 ]
 
@@ -65,6 +67,10 @@ const DAYPARTS: Opt[] = [
 const GUESTTYPES: Opt[] = [
   { value: 'repeat', label: 'Repeat guests' },
   { value: 'new', label: 'New guests' },
+]
+const SOURCES: Opt[] = [
+  { value: 'tablet', label: 'Tablet (staff-collected)' },
+  { value: 'qr', label: 'Guest QR' },
 ]
 const DAYTYPES: Opt[] = [
   { value: 'weekday', label: 'Weekdays (Mon-Fri)' },
@@ -121,6 +127,7 @@ function optionsFor(mode: Mode, rows: Row[]): Opt[] {
   if (mode === 'daypart') return DAYPARTS
   if (mode === 'daytype') return DAYTYPES
   if (mode === 'guest') return GUESTTYPES
+  if (mode === 'source') return SOURCES
   return []
 }
 
@@ -143,6 +150,7 @@ function sideRows(rows: Row[], mode: Mode, sh: Shared, side: Side) {
     if (mode === 'staff' && !staffOf(r).some((n) => staffKey(n) === staffKey(side.value))) return false
     if (mode === 'daypart' && daypartOf(d) !== side.value) return false
     if (mode === 'daytype' && daytypeOf(d) !== side.value) return false
+    if (mode === 'source' && (r.source === 'qr' ? 'qr' : 'tablet') !== side.value) return false
     if (mode === 'guest' && (r.how_heard === 'repeat_guest' ? 'repeat' : 'new') !== side.value) return false
     return true
   })
@@ -435,6 +443,11 @@ export function CompareTab() {
         {mode === 'guest' && (
           <p className="text-xs text-brown-light font-body">
             Repeat guests are responses where the guest chose &quot;Repeat Guest&quot; for how they heard about us. Everyone else counts as new.
+          </p>
+        )}
+        {mode === 'source' && (
+          <p className="text-xs text-brown-light font-body">
+            Guest QR is the QR form. Tablet is every response collected by staff.
           </p>
         )}
         {mode === 'staff' && (

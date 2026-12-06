@@ -27,6 +27,7 @@ type FeedbackRow = {
   guest_name: string | null
   guest_phone: string | null
   group_name: string | null
+  source?: string | null
   created_at: string
   resolved_at: string | null
   resolved_by: string | null
@@ -403,6 +404,40 @@ export async function GET(req: NextRequest) {
     return { outlet, avg: average(rows.map(allCategoriesOverallOf)), count: rows.length }
   }).filter((o) => o.count > 0)
 
+  // --- Summary comparison lines (only when both sides have enough responses) ---
+  const COMPARE_MIN = 10
+  const pooled = (rows: FeedbackRow[]) => {
+    const v: number[] = []
+    rows.forEach((f) => {
+      v.push(f.food_rating, f.service_rating, f.ambiance_rating)
+      if (f.hostess_rating != null) v.push(f.hostess_rating)
+      if (f.cleanliness_rating != null) v.push(f.cleanliness_rating)
+      if (f.value_rating != null) v.push(f.value_rating)
+      if (f.wait_time_rating != null) v.push(f.wait_time_rating)
+    })
+    return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 100) / 100 : 0
+  }
+  const splitLine = (key: string, aLabel: string, bLabel: string, a: FeedbackRow[], b: FeedbackRow[]) =>
+    a.length >= COMPARE_MIN && b.length >= COMPARE_MIN
+      ? [{ key, aLabel, bLabel, aAvg: pooled(a), bAvg: pooled(b), aCount: a.length, bCount: b.length }]
+      : []
+  const comparisonLines = [
+    ...splitLine(
+      'guest',
+      'Repeat guests',
+      'New guests',
+      filtered.filter((f) => f.how_heard === 'repeat_guest'),
+      filtered.filter((f) => f.how_heard !== 'repeat_guest')
+    ),
+    ...splitLine(
+      'source',
+      'Guest QR',
+      'Tablet',
+      filtered.filter((f) => f.source === 'qr'),
+      filtered.filter((f) => f.source !== 'qr')
+    ),
+  ]
+
   const groupMap: Record<string, FeedbackRow[]> = {}
   filtered.forEach((f) => {
     if (!f.group_name) return
@@ -427,6 +462,7 @@ export async function GET(req: NextRequest) {
   ).sort()
 
   return NextResponse.json({
+    comparisonLines,
     bestFeedback,
     resolvedAttention,
     groupSummary,

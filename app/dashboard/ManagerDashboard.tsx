@@ -64,6 +64,10 @@ type Stats = {
   npsTrend: { date: string; score: number | null; responses: number }[]
   nps: { score: number | null; promoters: number; passives: number; detractors: number; responses: number }
   howHeard: { label: string; count: number }[]
+  comparisonLines: {
+    key: string; aLabel: string; bLabel: string
+    aAvg: number; bAvg: number; aCount: number; bCount: number
+  }[]
   staffLeaderboard: {
     name: string; avgOverall: number; count: number
     avgFood: number; avgService: number; avgAmbiance: number
@@ -1163,6 +1167,26 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   <span className="font-semibold">{stats.lowestCategory.label}</span> at{' '}
                   <span className="font-semibold">{stats.lowestCategory.value}/5</span>.
                 </p>
+              </div>
+            )}
+
+            {stats.comparisonLines.length > 0 && (
+              <div className="bg-cream rounded-2xl p-4 shadow-sm flex flex-col gap-1.5">
+                {stats.comparisonLines.map((l) => (
+                  <p key={l.key} className="font-body text-sm text-brown">
+                    <span className="font-semibold">{l.aLabel}</span> average{' '}
+                    <span className="font-semibold">{l.aAvg}</span> vs{' '}
+                    <span className="font-semibold">{l.bAvg}</span> for {l.bLabel.toLowerCase()}{' '}
+                    <span className="text-xs text-brown-light">({l.aCount} vs {l.bCount} responses)</span>
+                  </p>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => goToTab('compare')}
+                  className="self-start text-xs font-body font-semibold text-orange underline"
+                >
+                  See full comparison
+                </button>
               </div>
             )}
 
