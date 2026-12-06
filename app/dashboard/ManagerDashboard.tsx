@@ -15,6 +15,7 @@ import { RosterManager } from './RosterManager'
 import { EventGroupsManager } from './EventGroupsManager'
 import { ResolveButton, ResolvedList, type ResolvedItem } from './ResolveControls'
 import { Tabs } from './Tabs'
+import { CompareTab } from './CompareTab'
 
 const BRANCH_NAMES: Record<string, string> = {
   cottages: 'Cottages',
@@ -214,7 +215,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
         if (typeof v.group === 'string') setGroupFilter(v.group)
         if (typeof v.start === 'string') setStartDate(v.start)
         if (typeof v.end === 'string') setEndDate(v.end)
-        if (['overview', 'trends', 'people', 'groups', 'comments'].includes(v.tab)) setTab(v.tab)
+        if (['overview', 'trends', 'people', 'groups', 'comments', 'compare'].includes(v.tab)) setTab(v.tab)
       }
     } catch {}
     setRestored(true)
@@ -986,12 +987,15 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             { key: 'people', label: 'Guests & Staff', short: 'People' },
             { key: 'groups', label: 'Groups' },
             { key: 'comments', label: 'Comments' },
+            { key: 'compare', label: 'Compare' },
           ]}
           active={tab}
           onChange={setTab}
         />
 
-        {loading || !stats ? (
+        {tab === 'compare' ? (
+          <CompareTab />
+        ) : loading || !stats ? (
           <p className="text-brown-light font-body">Loading stats...</p>
         ) : (
           <>
