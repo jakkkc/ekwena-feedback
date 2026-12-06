@@ -34,6 +34,8 @@ function describe(e: Entry) {
     case 'feedback.reopen': return `Reopened feedback: ${t}`
     case 'roster.add': return `Added ${t} to the team`
     case 'roster.remove': return `Removed ${t} from the team`
+    case 'roster.rename': return `Renamed team member: ${t}`
+    case 'roster.move': return `Moved team member: ${t}`
     case 'group.add': return `Created event group ${t}`
     case 'group.archive': return `Archived event group ${t}`
     case 'group.restore': return `Restored event group ${t}`
