@@ -5,6 +5,7 @@ import { Download } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { BRANCH_LABELS, OUTLET_LABELS } from '@/lib/venues'
 import { DASHBOARD_REFRESH_EVENT } from './DashboardNav'
+import { QuickDates } from './QuickDates'
 
 type Row = {
   id: string
@@ -459,6 +460,7 @@ export function CompareTab() {
           )}
           {mode !== 'period' && (
             <>
+              <QuickDates from={sh.from} to={sh.to} onChange={(f, t) => setSh({ ...sh, from: f, to: t })} />
               <input type="date" value={sh.from} onChange={(e) => setSh({ ...sh, from: e.target.value })} className={selectCls} aria-label="From date" />
               <input type="date" value={sh.to} onChange={(e) => setSh({ ...sh, to: e.target.value })} className={selectCls} aria-label="To date" />
             </>

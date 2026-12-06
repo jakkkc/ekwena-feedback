@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Download, Search, ChevronDown, ChevronUp, ArrowUpDown, RotateCcw } from 'lucide-react'
 import { BRANCHES, OUTLETS, BRANCH_LABELS, OUTLET_LABELS } from '@/lib/venues'
 import { ResolveButton } from '../ResolveControls'
+import { QuickDates } from '../QuickDates'
 
 type Row = {
   id: string
@@ -362,6 +363,7 @@ export function FeedbackTable() {
               <option value="resolved">Resolved</option>
               <option value="ok">No issues</option>
             </select>
+            <QuickDates from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); setPage(1) }} />
             <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1) }} className={selectCls} aria-label="From date" />
             <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1) }} className={selectCls} aria-label="To date" />
             {(search || branch !== 'all' || outlet !== 'all' || group !== 'all' || source !== 'all' || status !== 'all' || from || to) && (

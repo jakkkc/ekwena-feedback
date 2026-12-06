@@ -16,6 +16,7 @@ import { EventGroupsManager } from './EventGroupsManager'
 import { ResolveButton, ResolvedList, type ResolvedItem } from './ResolveControls'
 import { Tabs } from './Tabs'
 import { CompareTab } from './CompareTab'
+import { QuickDates } from './QuickDates'
 
 const BRANCH_NAMES: Record<string, string> = {
   cottages: 'Cottages',
@@ -977,6 +978,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               </select>
             </div>
           )}
+          <QuickDates from={startDate} to={endDate} onChange={(f, t) => { setStartDate(f); setEndDate(t) }} />
           <div className="flex gap-2 items-center flex-wrap">
             <label className="text-xs text-brown-light font-body">From</label>
             <input
