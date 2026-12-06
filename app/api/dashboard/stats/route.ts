@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
 import { getSettings } from '@/lib/settings'
+import { staffOf, canonicalise } from '@/lib/staffNames'
 
 type FeedbackRow = {
   id: string
@@ -9,6 +10,7 @@ type FeedbackRow = {
   outlet: string | null
   collected_by: string | null
   served_by: string | null
+  served_by_list?: string[] | null
   food_rating: number
   service_rating: number
   ambiance_rating: number
@@ -273,28 +275,34 @@ export async function GET(req: NextRequest) {
   }))
 
   // --- Staff leaderboard (based on who served the guest) ---
+  // A guest can name several staff. Each named person gets the full response,
+  // counted once, so staff are rated individually and never as a group.
+  const { data: rosterRows } = await supabase.from('roster').select('name')
+  const rosterNames = (rosterRows || []).map((r: { name: string }) => r.name)
   const staffGroups: Record<string, FeedbackRow[]> = {}
   filtered.forEach((f) => {
-    if (!f.served_by) return
-    // A guest can name several staff: credit each person once for this submission.
-    const names = new Set(
-      f.served_by
-        .split(',')
-        .map((n) => n.trim())
-        .filter(Boolean)
-    )
-    names.forEach((name) => {
+    canonicalise(staffOf(f), rosterNames).forEach((name) => {
       if (!staffGroups[name]) staffGroups[name] = []
       staffGroups[name].push(f)
     })
   })
+  const avgOf = (rows: FeedbackRow[], get: (f: FeedbackRow) => number | null) =>
+    average(rows.map(get).filter((v): v is number => v != null))
   const staffLeaderboard = Object.entries(staffGroups)
     .map(([name, rows]) => ({
       name,
       avgOverall: average(rows.map(overallOf)),
       count: rows.length,
+      avgFood: avgOf(rows, (f) => f.food_rating),
+      avgService: avgOf(rows, (f) => f.service_rating),
+      avgAmbiance: avgOf(rows, (f) => f.ambiance_rating),
+      avgHostess: avgOf(rows, (f) => f.hostess_rating),
+      avgBeverage: avgOf(rows, (f) => f.wait_time_rating),
+      avgMenu: avgOf(rows, (f) => f.value_rating),
+      avgCleanliness: avgOf(rows, (f) => f.cleanliness_rating),
+      avgNps: avgOf(rows, (f) => f.nps_score),
     }))
-    .sort((a, b) => b.avgOverall - a.avgOverall)
+    .sort((a, b) => b.avgOverall - a.avgOverall || b.count - a.count)
 
   // --- Data collection volume (who logged in and ran the device) ---
   const collectionCounts: Record<string, number> = {}

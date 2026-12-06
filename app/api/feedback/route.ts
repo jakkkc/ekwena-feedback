@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
 import { usesGroupName, MAX_RESPONSES_PER_BILL } from '@/lib/venues'
+import { insertFeedback, resolveStaff } from '@/lib/feedbackInsert'
 
 const HOW_HEARD_OPTIONS = ['online', 'referral', 'repeat_guest', 'other']
 
@@ -32,6 +33,7 @@ export async function POST(req: NextRequest) {
     how_heard,
     how_heard_other,
     served_by,
+    served_by_list,
     comment,
     guest_name,
     guest_phone,
@@ -83,7 +85,9 @@ export async function POST(req: NextRequest) {
     groupName = match.name
   }
 
-  const { error } = await supabase.from('feedback').insert({
+  const staff = await resolveStaff(supabase, served_by_list, served_by)
+
+  const { error } = await insertFeedback(supabase, {
     bill_number: grouped ? null : bill_number,
     group_name: groupName,
     branch: session.branch,
@@ -101,7 +105,8 @@ export async function POST(req: NextRequest) {
     nps_score: nps_score ?? null,
     how_heard,
     how_heard_other: how_heard === 'other' ? (how_heard_other || null) : null,
-    served_by: served_by || null,
+    served_by: staff.served_by,
+    served_by_list: staff.served_by_list,
     comment: comment || null,
     guest_name: guest_name || null,
     guest_phone: guest_phone || null,

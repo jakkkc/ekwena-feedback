@@ -6,6 +6,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { BRANCH_LABELS, OUTLET_LABELS } from '@/lib/venues'
 import { DASHBOARD_REFRESH_EVENT } from './DashboardNav'
 import { QuickDates } from './QuickDates'
+import { staffOf, staffKey } from '@/lib/staffNames'
 
 type Row = {
   id: string
@@ -13,6 +14,7 @@ type Row = {
   outlet: string | null
   group_name: string | null
   served_by: string | null
+  served_by_list?: string[] | null
   food_rating: number
   service_rating: number
   ambiance_rating: number
@@ -109,7 +111,7 @@ function optionsFor(mode: Mode, rows: Row[]): Opt[] {
   if (mode === 'branch') return Object.keys(BL).map((k) => ({ value: k, label: BL[k] || k }))
   if (mode === 'outlet') return Object.keys(OL).map((k) => ({ value: k, label: OL[k] || k }))
   if (mode === 'group') return uniq(rows.map((r) => r.group_name)).map((v) => ({ value: v, label: v }))
-  if (mode === 'staff') return uniq(rows.map((r) => r.served_by)).map((v) => ({ value: v, label: v }))
+  if (mode === 'staff') return uniq(rows.flatMap((r) => staffOf(r))).map((v) => ({ value: v, label: v }))
   if (mode === 'daypart') return DAYPARTS
   if (mode === 'daytype') return DAYTYPES
   return []
@@ -131,7 +133,7 @@ function sideRows(rows: Row[], mode: Mode, sh: Shared, side: Side) {
       if (r.outlet !== side.value) return false
     } else if (sh.outlet !== 'all' && r.outlet !== sh.outlet) return false
     if (mode === 'group' && r.group_name !== side.value) return false
-    if (mode === 'staff' && r.served_by !== side.value) return false
+    if (mode === 'staff' && !staffOf(r).some((n) => staffKey(n) === staffKey(side.value))) return false
     if (mode === 'daypart' && daypartOf(d) !== side.value) return false
     if (mode === 'daytype' && daytypeOf(d) !== side.value) return false
     return true

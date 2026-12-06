@@ -64,7 +64,11 @@ type Stats = {
   npsTrend: { date: string; score: number | null; responses: number }[]
   nps: { score: number | null; promoters: number; passives: number; detractors: number; responses: number }
   howHeard: { label: string; count: number }[]
-  staffLeaderboard: { name: string; avgOverall: number; count: number }[]
+  staffLeaderboard: {
+    name: string; avgOverall: number; count: number
+    avgFood: number; avgService: number; avgAmbiance: number
+    avgHostess: number; avgBeverage: number; avgMenu: number; avgCleanliness: number; avgNps: number
+  }[]
   collectionVolume: { name: string; count: number }[]
   bestFeedback: {
     id: string; branch: string; outlet: string | null; foodRating: number; serviceRating: number
@@ -721,8 +725,8 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
       if (stats.staffLeaderboard.length > 0) {
         autoTable(doc, {
           startY: y,
-          head: [['Rank', 'Staff', 'Avg Rating', 'Reviews']],
-          body: stats.staffLeaderboard.map((s, i) => [`#${i + 1}`, s.name, `${s.avgOverall}★`, s.count]),
+          head: [['Rank', 'Staff', 'Avg Rating', 'Food', 'Service', 'Ambiance', 'Reviews']],
+          body: stats.staffLeaderboard.map((s, i) => [`#${i + 1}`, s.name, `${s.avgOverall}★`, s.avgFood, s.avgService, s.avgAmbiance, s.count]),
           margin: { left: margin, right: margin },
           theme: 'striped',
           styles: { font: 'helvetica', fontSize: 9, textColor: BROWN, cellPadding: 6 },
@@ -1366,17 +1370,26 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                 ) : (
                   <div className="flex flex-col gap-2">
                     {stats.staffLeaderboard.map((s, i) => (
-                      <div key={s.name} className="flex justify-between items-center border-b border-beige pb-2 last:border-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-heading text-orange w-5">#{i + 1}</span>
-                          <span className="font-body text-sm text-brown">{s.name}</span>
+                      <div key={s.name} className="border-b border-beige pb-2 last:border-0">
+                        <div className="flex justify-between items-center">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-heading text-orange w-5">#{i + 1}</span>
+                            <a href={`/dashboard/feedback?staff=${encodeURIComponent(s.name)}`} className="font-body text-sm text-brown underline decoration-dotted hover:text-orange transition">{s.name}</a>
+                          </div>
+                          <div className="text-right">
+                            <span className="font-body font-semibold text-brown text-sm">{s.avgOverall}★</span>
+                            <span className="text-xs text-brown-light font-body ml-1">({s.count})</span>
+                          </div>
                         </div>
-                        <div className="text-right">
-                          <span className="font-body font-semibold text-brown text-sm">{s.avgOverall}★</span>
-                          <span className="text-xs text-brown-light font-body ml-1">({s.count})</span>
-                        </div>
+                        <p className="text-[11px] text-brown-light font-body ml-7 mt-0.5">
+                          Food {s.avgFood || '—'} · Service {s.avgService || '—'} · Ambiance {s.avgAmbiance || '—'}
+                          {s.avgHostess ? ` · Hostess ${s.avgHostess}` : ''}
+                        </p>
                       </div>
                     ))}
+                    <p className="text-[11px] text-brown-light font-body">
+                      When a guest names several staff, each person is credited with that full response on their own.
+                    </p>
                   </div>
                 )}
               </div>

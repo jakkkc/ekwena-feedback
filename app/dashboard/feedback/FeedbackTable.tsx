@@ -5,6 +5,7 @@ import { ArrowLeft, Download, Search, ChevronDown, ChevronUp, ArrowUpDown, Rotat
 import { BRANCHES, OUTLETS, BRANCH_LABELS, OUTLET_LABELS } from '@/lib/venues'
 import { ResolveButton } from '../ResolveControls'
 import { QuickDates } from '../QuickDates'
+import { staffOf, staffKey } from '@/lib/staffNames'
 
 type Row = {
   id: string
@@ -25,6 +26,7 @@ type Row = {
   how_heard: string | null
   how_heard_other: string | null
   served_by: string | null
+  served_by_list?: string[] | null
   collected_by: string | null
   comment: string | null
   guest_name: string | null
@@ -111,6 +113,7 @@ export function FeedbackTable() {
   const [openId, setOpenId] = useState('')
   const [busyId, setBusyId] = useState('')
   const [cat, setCat] = useState('')
+  const [staff, setStaff] = useState('all')
 
   const load = useCallback(async () => {
     try {
@@ -149,6 +152,8 @@ export function FeedbackTable() {
       if (f) setFrom(f)
       const t = p.get('to')
       if (t) setTo(t)
+      const sf = p.get('staff')
+      if (sf) setStaff(sf)
       const c = p.get('cat')
       if (c && CATEGORY_FILTERS[c]) setCat(c)
     } catch {}
@@ -164,12 +169,13 @@ export function FeedbackTable() {
       if (group !== 'all' && r.group_name !== group) return false
       if (source !== 'all' && (r.source || 'tablet') !== source) return false
       if (status !== 'all' && statusOf(r) !== status) return false
+      if (staff !== 'all' && !staffOf(r).some((n) => staffKey(n) === staffKey(staff))) return false
       if (cat && !CATEGORY_FILTERS[cat].get(r).some((v) => v != null && v <= 2)) return false
       const d = new Date(r.created_at)
       if (fromD && d < fromD) return false
       if (toD && d > toD) return false
       if (q) {
-        const hay = [r.guest_name, r.guest_phone, r.bill_number, r.group_name, r.comment, r.served_by, r.collected_by, r.resolution_note]
+        const hay = [r.guest_name, r.guest_phone, r.bill_number, r.group_name, r.comment, staffOf(r).join(' '), r.collected_by, r.resolution_note]
           .filter(Boolean)
           .join(' ')
           .toLowerCase()
@@ -190,7 +196,12 @@ export function FeedbackTable() {
       return (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) * dir
     })
     return list
-  }, [rows, search, branch, outlet, group, source, status, cat, from, to, sortKey, sortDir])
+  }, [rows, search, branch, outlet, group, source, status, staff, cat, from, to, sortKey, sortDir])
+
+  const staffOptions = useMemo(
+    () => Array.from(new Set(rows.flatMap((r) => staffOf(r)))).sort((a, b) => a.localeCompare(b)),
+    [rows]
+  )
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
@@ -244,7 +255,7 @@ export function FeedbackTable() {
           overallOf(r),
           r.nps_score,
           r.how_heard ? (r.how_heard === 'other' && r.how_heard_other ? r.how_heard_other : HOW_HEARD[r.how_heard] || r.how_heard) : '',
-          r.served_by,
+          staffOf(r).join(', '),
           r.collected_by,
           r.guest_name,
           r.guest_phone,
@@ -346,6 +357,12 @@ export function FeedbackTable() {
                 <option key={g} value={g}>{g}</option>
               ))}
             </select>
+            <select value={staff} onChange={(e) => { setStaff(e.target.value); setPage(1) }} className={selectCls} aria-label="Staff member">
+              <option value="all">All staff</option>
+              {staffOptions.map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+            </select>
             <select value={outlet} onChange={(e) => { setOutlet(e.target.value); setPage(1) }} className={selectCls}>
               <option value="all">All outlets</option>
               {OUTLETS.map((o) => (
@@ -366,10 +383,10 @@ export function FeedbackTable() {
             <QuickDates from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); setPage(1) }} />
             <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1) }} className={selectCls} aria-label="From date" />
             <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1) }} className={selectCls} aria-label="To date" />
-            {(search || branch !== 'all' || outlet !== 'all' || group !== 'all' || source !== 'all' || status !== 'all' || from || to) && (
+            {(search || branch !== 'all' || outlet !== 'all' || group !== 'all' || staff !== 'all' || source !== 'all' || status !== 'all' || from || to) && (
               <button
                 onClick={() => {
-                  setSearch(''); setBranch('all'); setOutlet('all'); setGroup('all'); setSource('all'); setStatus('all'); setFrom(''); setTo(''); setPage(1)
+                  setSearch(''); setBranch('all'); setOutlet('all'); setGroup('all'); setStaff('all'); setSource('all'); setStatus('all'); setFrom(''); setTo(''); setPage(1)
                 }}
                 className="text-xs text-brown-light underline font-body"
               >
@@ -448,7 +465,7 @@ export function FeedbackTable() {
                           </div>
                           {r.comment && <p className="text-sm mb-2">{r.comment}</p>}
                           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-brown-light">
-                            {r.served_by && <span>Served by {r.served_by}</span>}
+                            {staffOf(r).length > 0 && <span>Served by {staffOf(r).join(', ')}</span>}
                             {r.collected_by && <span>Collected by {r.collected_by}</span>}
                             {r.guest_phone && <span>{r.guest_phone}</span>}
                             {r.how_heard && (

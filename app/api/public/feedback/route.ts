@@ -3,6 +3,7 @@ import { createHash } from 'crypto'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSettings } from '@/lib/settings'
 import { isBranch, isOutlet, usesGroupName, MAX_RESPONSES_PER_BILL } from '@/lib/venues'
+import { insertFeedback, resolveStaff } from '@/lib/feedbackInsert'
 
 const HOW_HEARD_OPTIONS = ['online', 'referral', 'repeat_guest', 'other']
 const RATE_LIMIT_MAX = 20
@@ -113,7 +114,9 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const { error } = await supabase.from('feedback').insert({
+  const staff = await resolveStaff(supabase, body.served_by_list, body.served_by)
+
+  const { error } = await insertFeedback(supabase, {
     bill_number: grouped ? null : bill_number,
     group_name: groupName,
     branch,
@@ -133,7 +136,8 @@ export async function POST(req: NextRequest) {
     nps_score: nps_score ?? null,
     how_heard,
     how_heard_other: how_heard === 'other' ? cleanText(body.how_heard_other, 200) : null,
-    served_by: cleanText(body.served_by, 500),
+    served_by: staff.served_by,
+    served_by_list: staff.served_by_list,
     comment: cleanText(body.comment, 2000),
     guest_name: cleanText(body.guest_name, 100),
     guest_phone: cleanText(body.guest_phone, 100),

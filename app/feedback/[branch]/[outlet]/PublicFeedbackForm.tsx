@@ -206,6 +206,7 @@ export function PublicFeedbackForm({
           how_heard: howHeard,
           how_heard_other: howHeardOther,
           served_by: servedBy.length > 0 ? servedBy.join(', ') : undefined,
+          served_by_list: servedBy.length > 0 ? servedBy : undefined,
           comment,
           guest_name: guestName,
           guest_phone: guestContact,
