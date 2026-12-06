@@ -16,7 +16,7 @@ import { EventGroupsManager } from './EventGroupsManager'
 import { ResolveButton, ResolvedList, type ResolvedItem } from './ResolveControls'
 import { Tabs } from './Tabs'
 import { CompareTab } from './CompareTab'
-import { QuickDates } from './QuickDates'
+import { QuickDates, presetsFor } from './QuickDates'
 import { addDays, daysBetween, dayLabel, fmtDate, fmtDateTime, todayNairobi } from '@/lib/time'
 
 const BRANCH_NAMES: Record<string, string> = {
@@ -169,7 +169,8 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   const [branchFilter, setBranchFilter] = useState<'all' | 'cottages' | 'tuuti'>('all')
   const [outletFilter, setOutletFilter] = useState('all')
   const [groupFilter, setGroupFilter] = useState('all')
-  const [tab, setTab] = useState('overview')
+  const [tabState, setTab] = useState('overview')
+  const [customOpen, setCustomOpen] = useState(false)
   const [restored, setRestored] = useState(false)
   const [printAll, setPrintAll] = useState(false)
   const [compareOn, setCompareOn] = useState(false)
@@ -203,6 +204,15 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [stats, setStats] = useState<Stats | null>(null)
+  // The Groups tab only shows when there are event groups to look at.
+  const showGroups = (stats?.groupOptions?.length ?? 0) > 0 || groupFilter !== 'all'
+  const tab = tabState === 'groups' && stats && !showGroups ? 'overview' : tabState
+  const matchedPreset = presetsFor().find((p) => p.from === startDate && p.to === endDate)
+  const customActive = !!(startDate || endDate) && !matchedPreset
+  const periodLabel =
+    (matchedPreset ? matchedPreset.label : customActive ? `${startDate || 'start'} to ${endDate || 'today'}` : 'All time') +
+    (branchFilter !== 'all' ? ` · ${BRANCH_NAMES[branchFilter]}` : '') +
+    (outletFilter !== 'all' ? ` · ${OUTLET_NAMES[outletFilter] || outletFilter}` : '')
   const [staff, setStaff] = useState<StaffMember[]>([])
   const [loading, setLoading] = useState(true)
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null)
@@ -983,6 +993,16 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             </div>
           )}
           <QuickDates from={startDate} to={endDate} onChange={(f, t) => { setStartDate(f); setEndDate(t) }} />
+          {!(customOpen || customActive) && (
+            <button
+              type="button"
+              onClick={() => setCustomOpen(true)}
+              className="self-start text-xs text-brown-light underline font-body"
+            >
+              Custom dates
+            </button>
+          )}
+          {(customOpen || customActive) && (
           <div className="flex gap-2 items-center flex-wrap">
             <label className="text-xs text-brown-light font-body">From</label>
             <input
@@ -1007,6 +1027,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               </button>
             )}
           </div>
+          )}
           <label className="flex items-center gap-2 text-xs text-brown-light font-body cursor-pointer">
             <input type="checkbox" checked={compareOn} onChange={(e) => setCompareOn(e.target.checked)} />
             Compare with the previous period
@@ -1040,7 +1061,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             { key: 'overview', label: 'Overview' },
             { key: 'trends', label: 'Trends' },
             { key: 'people', label: 'Guests & Staff', short: 'People' },
-            { key: 'groups', label: 'Groups' },
+            ...(showGroups ? [{ key: 'groups', label: 'Groups' }] : []),
             { key: 'comments', label: 'Comments' },
             { key: 'compare', label: 'Compare' },
           ]}
@@ -1068,6 +1089,14 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   <span className="font-semibold underline whitespace-nowrap">View</span>
                 </button>
               )}
+            <p className="font-body text-sm text-brown bg-cream rounded-2xl px-4 py-3 shadow-sm">
+              <span className="font-semibold">{periodLabel}:</span>{' '}
+              {stats.totalCount} {stats.totalCount === 1 ? 'response' : 'responses'}
+              {stats.avgOverall ? `, average ${stats.avgOverall}/5` : ''}
+              {stats.nps.score != null ? `, NPS ${stats.nps.score}` : ''}
+              {stats.needsAttentionCount > 0 ? `, ${stats.needsAttentionCount} need attention` : ', nothing needs attention'}.
+            </p>
+
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               <StatCard icon={<MessageSquare size={20} />} label="Total Feedback" value={stats.totalCount} href={feedbackLink()} delta={dlt(stats.totalCount, prevStats?.totalCount)} />
               <StatCard icon={<Star size={20} />} label="Overall Avg" value={stats.avgOverall || '—'} onClick={() => goToTab('trends')} delta={dlt(stats.avgOverall || null, prevStats?.avgOverall || null)} />
@@ -1088,72 +1117,22 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               <StatCard icon={<Users2 size={20} />} label="Repeat Guests" value={stats.repeatGuestCount} onClick={() => goToTab('people')} delta={dlt(stats.repeatGuestCount, prevStats?.repeatGuestCount)} />
             </div>
 
-            <div className="bg-brown rounded-2xl p-5 md:p-6 shadow-sm text-cream">
-              <h2 className="font-heading text-lg mb-1">All-Time Overall Experience</h2>
-              <p className="text-xs text-beige-light/80 font-body mb-4">
-                Combines all 7 rating categories, across every submission ever received. Not affected by the filters above.
-              </p>
-              <div className="flex items-end gap-3 mb-5">
-                <span className="text-5xl font-heading">{stats.grandAverageOverall.avg || '-'}</span>
-                <span className="text-sm text-beige-light/80 font-body mb-1">
-                  / 5 - {stats.grandAverageOverall.count} reviews
-                </span>
-              </div>
-              <div className="grid md:grid-cols-2 gap-4">
-                <div>
-                  <p className="text-xs uppercase tracking-wide text-beige-light/80 font-body mb-2">By Branch</p>
-                  <div className="flex flex-col gap-1">
-                    {stats.grandAverageByBranch.map((b) => (
-                      <button
-                        type="button"
-                        key={b.branch}
-                        title="Filter the dashboard to this one"
-                        onClick={() => setBranchFilter(b.branch as typeof branchFilter)}
-                        className="flex justify-between w-full text-left text-sm font-body rounded px-1 -mx-1 hover:bg-cream/10 active:scale-[0.99] transition">
-                        <span>{BRANCH_NAMES[b.branch] || b.branch}</span>
-                        <span className="font-semibold">
-                          {b.avg || '-'} <span className="text-xs font-normal text-beige-light/70">({b.count})</span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <p className="text-xs uppercase tracking-wide text-beige-light/80 font-body mb-2">By Outlet</p>
-                  <div className="flex flex-col gap-1">
-                    {stats.grandAverageByOutlet.length === 0 && (
-                      <span className="text-sm font-body text-beige-light/70">No outlet data yet.</span>
-                    )}
-                    {stats.grandAverageByOutlet.map((o) => (
-                      <button
-                        type="button"
-                        key={o.outlet}
-                        title="Filter the dashboard to this one"
-                        onClick={() => setOutletFilter(o.outlet as typeof outletFilter)}
-                        className="flex justify-between w-full text-left text-sm font-body rounded px-1 -mx-1 hover:bg-cream/10 active:scale-[0.99] transition">
-                        <span>{OUTLET_NAMES[o.outlet] || o.outlet}</span>
-                        <span className="font-semibold">
-                          {o.avg || '-'} <span className="text-xs font-normal text-beige-light/70">({o.count})</span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+            <div className="flex flex-col gap-3">
+              <h2 className="font-heading text-lg text-brown">Average rating by area</h2>
+  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <StatCard icon={<Star size={18} />} label="Hostess Reception" value={stats.avgHostess || '—'} href={feedbackLink({ cat: 'hostess' })} />
+                <StatCard icon={<Star size={18} />} label="Beverage Quality" value={stats.avgBeverage || '—'} href={feedbackLink({ cat: 'beverage' })} />
+                <StatCard icon={<Star size={18} />} label="Wifi Connectivity" value={stats.avgWifi || '—'} href={feedbackLink({ cat: 'wifi' })} />
+                <StatCard icon={<Star size={18} />} label="Menu Variety" value={stats.avgMenuVariety || '—'} href={feedbackLink({ cat: 'menu' })} />
+                <StatCard
+                  icon={<Star size={18} />}
+                  label="Ambiance & Cleanliness"
+                  value={stats.avgAmbianceCleanliness || '—'}
+                  href={feedbackLink({ cat: 'ambiance' })}
+                />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <StatCard icon={<Star size={18} />} label="Hostess Reception" value={stats.avgHostess || '—'} href={feedbackLink({ cat: 'hostess' })} />
-              <StatCard icon={<Star size={18} />} label="Beverage Quality" value={stats.avgBeverage || '—'} />
-              <StatCard icon={<Star size={18} />} label="Wifi Connectivity" value={stats.avgWifi || '—'} href={feedbackLink({ cat: 'wifi' })} />
-              <StatCard icon={<Star size={18} />} label="Menu Variety" value={stats.avgMenuVariety || '—'} />
-              <StatCard
-                icon={<Star size={18} />}
-                label="Ambiance & Cleanliness"
-                value={stats.avgAmbianceCleanliness || '—'}
-                href={feedbackLink({ cat: 'ambiance' })}
-              />
-            </div>
 
             {stats.lowestCategory && (
               <div className="bg-orange/10 border border-orange rounded-2xl p-4 flex items-center gap-3">
@@ -1221,6 +1200,63 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                 <p className="text-brown-light text-sm font-body">No outlet data yet.</p>
               )}
             </div>
+
+            <details className="bg-brown rounded-2xl p-5 md:p-6 shadow-sm text-cream">
+              <summary className="cursor-pointer font-heading text-lg">All-Time Overall Experience <span className="text-xs font-body text-beige-light/80">(tap to open)</span></summary>
+              <div className="mt-1">
+              <p className="text-xs text-beige-light/80 font-body mb-4">
+                Combines all 7 rating categories, across every submission ever received. Not affected by the filters above.
+              </p>
+              <div className="flex items-end gap-3 mb-5">
+                <span className="text-5xl font-heading">{stats.grandAverageOverall.avg || '-'}</span>
+                <span className="text-sm text-beige-light/80 font-body mb-1">
+                  / 5 - {stats.grandAverageOverall.count} reviews
+                </span>
+              </div>
+              <div className="grid md:grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-beige-light/80 font-body mb-2">By Branch</p>
+                  <div className="flex flex-col gap-1">
+                    {stats.grandAverageByBranch.map((b) => (
+                      <button
+                        type="button"
+                        key={b.branch}
+                        title="Filter the dashboard to this one"
+                        onClick={() => setBranchFilter(b.branch as typeof branchFilter)}
+                        className="flex justify-between w-full text-left text-sm font-body rounded px-1 -mx-1 hover:bg-cream/10 active:scale-[0.99] transition">
+                        <span>{BRANCH_NAMES[b.branch] || b.branch}</span>
+                        <span className="font-semibold">
+                          {b.avg || '-'} <span className="text-xs font-normal text-beige-light/70">({b.count})</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-beige-light/80 font-body mb-2">By Outlet</p>
+                  <div className="flex flex-col gap-1">
+                    {stats.grandAverageByOutlet.length === 0 && (
+                      <span className="text-sm font-body text-beige-light/70">No outlet data yet.</span>
+                    )}
+                    {stats.grandAverageByOutlet.map((o) => (
+                      <button
+                        type="button"
+                        key={o.outlet}
+                        title="Filter the dashboard to this one"
+                        onClick={() => setOutletFilter(o.outlet as typeof outletFilter)}
+                        className="flex justify-between w-full text-left text-sm font-body rounded px-1 -mx-1 hover:bg-cream/10 active:scale-[0.99] transition">
+                        <span>{OUTLET_NAMES[o.outlet] || o.outlet}</span>
+                        <span className="font-semibold">
+                          {o.avg || '-'} <span className="text-xs font-normal text-beige-light/70">({o.count})</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+            </details>
+
 
               </>
             )}

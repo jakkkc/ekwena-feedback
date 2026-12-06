@@ -2,46 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import { usesGroupName, MAX_RESPONSES_PER_BILL } from '@/lib/venues'
-import { Star } from 'lucide-react'
 import { Logo } from '@/components/Logo'
+import { StarRating } from '@/components/StarRating'
 import { GOOGLE_REVIEW_LINKS, type Branch } from '@/lib/venues'
-
-function StarRating({
-  label,
-  optional,
-  value,
-  onChange,
-}: {
-  label: string
-  optional?: boolean
-  value: number
-  onChange: (v: number) => void
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="font-body text-brown text-sm">
-        {label}
-        {optional && <span className="text-brown-light font-normal"> (optional)</span>}
-      </span>
-      <div className="flex gap-1 shrink-0">
-        {[1, 2, 3, 4, 5].map((star) => (
-          <button
-            key={star}
-            type="button"
-            aria-label={`${star} star${star > 1 ? 's' : ''} for ${label}`}
-            onClick={() => onChange(star)}
-          >
-            <Star
-              size={24}
-              className={star <= value ? 'fill-orange text-orange' : 'text-beige'}
-              strokeWidth={1.5}
-            />
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 const HOW_HEARD_OPTIONS: { value: string; label: string }[] = [
   { value: 'online', label: 'Online (Google, Instagram, Facebook)' },
@@ -333,19 +296,19 @@ export function PublicFeedbackForm({
         {step === 2 && (
           <>
             <p className="text-center text-brown font-heading text-lg">Hospitality & Quality</p>
-            <StarRating label="Hostess Reception" optional value={hostess} onChange={setHostess} />
-            <StarRating label="Beverage Quality" optional value={beverage} onChange={setBeverage} />
-            <StarRating label="Food Quality & Options" value={foodQuality} onChange={setFoodQuality} />
-            <StarRating label="Menu Variety & Options" optional value={menuVariety} onChange={setMenuVariety} />
-            <StarRating label="Quality of Service" value={service} onChange={setService} />
-            <StarRating label="General Ambiance" value={generalAmbiance} onChange={setGeneralAmbiance} />
+            <StarRating label="Hostess Reception" hint="Welcome and seating" optional value={hostess} onChange={setHostess} />
+            <StarRating label="Beverage Quality" hint="Drinks, taste and service" optional value={beverage} onChange={setBeverage} />
+            <StarRating label="Food Quality & Options" hint="Taste, freshness and presentation" value={foodQuality} onChange={setFoodQuality} />
+            <StarRating label="Menu Variety & Options" hint="Choice on the menu" optional value={menuVariety} onChange={setMenuVariety} />
+            <StarRating label="Quality of Service" hint="Friendliness and speed" value={service} onChange={setService} />
+            <StarRating label="General Ambiance" hint="Atmosphere, music and comfort" value={generalAmbiance} onChange={setGeneralAmbiance} />
             <StarRating
-              label="Ambiance & Cleanliness"
+              label="Ambiance & Cleanliness" hint="Tidy tables, floors and washrooms"
               optional
               value={ambianceCleanliness}
               onChange={setAmbianceCleanliness}
             />
-            <StarRating label="Wifi Connectivity" optional value={wifi} onChange={setWifi} />
+            <StarRating label="Wifi Connectivity" hint="Connection and speed" optional value={wifi} onChange={setWifi} />
           </>
         )}
 
