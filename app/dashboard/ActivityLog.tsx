@@ -31,6 +31,12 @@ function describe(e: Entry) {
     case 'settings.update': return 'Changed the rules'
     case 'feedback.resolve': return `Resolved feedback: ${t}`
     case 'feedback.reopen': return `Reopened feedback: ${t}`
+    case 'roster.add': return `Added ${t} to the team`
+    case 'roster.remove': return `Removed ${t} from the team`
+    case 'group.add': return `Created event group ${t}`
+    case 'group.archive': return `Archived event group ${t}`
+    case 'group.restore': return `Restored event group ${t}`
+    case 'group.delete': return `Deleted event group ${t}`
     default: return e.action.replace(/[._]/g, ' ') + (e.target ? `: ${e.target}` : '')
   }
 }

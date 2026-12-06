@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
+import { logActivity } from '@/lib/activity'
 
 const ROLE_GROUPS = ['Manager', 'Supervisor', 'Hostess', 'Bartender', 'Waiters', 'Waitress']
 
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest) {
   }
 
   await supabase.from('roster_log').insert({ name: name.trim(), role_group: roleGroup, action: 'added' })
+  await logActivity(session, 'roster.add', name.trim(), { roleGroup })
 
   return NextResponse.json({ success: true })
 }

@@ -94,13 +94,14 @@ type Stats = {
 type StaffMember = { id: string; name: string; role: 'manager' | 'waiter'; branch: string | null }
 
 function StatCard({
-  icon, label, value, href, onClick,
+  icon, label, value, href, onClick, delta,
 }: {
   icon: React.ReactNode
   label: string
   value: string | number
   href?: string
   onClick?: () => void
+  delta?: { text: string; good: boolean | null }
 }) {
   const base = 'bg-cream rounded-2xl p-4 flex flex-col gap-2 shadow-sm text-left'
   const inner = (
@@ -113,6 +114,11 @@ function StatCard({
       </div>
       <p className="text-2xl font-heading text-brown">{value}</p>
       <p className="text-xs text-brown-light font-body">{label}</p>
+      {delta && (
+        <p className={`text-xs font-semibold font-body ${delta.good === null ? 'text-brown-light' : delta.good ? 'text-green-700' : 'text-red-700'}`}>
+          {delta.text} <span className="font-normal text-brown-light">vs previous</span>
+        </p>
+      )}
     </>
   )
   if (!href && !onClick) return <div className={base}>{inner}</div>
@@ -156,6 +162,16 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   const [tab, setTab] = useState('overview')
   const [restored, setRestored] = useState(false)
   const [printAll, setPrintAll] = useState(false)
+  const [compareOn, setCompareOn] = useState(false)
+  const [prevStats, setPrevStats] = useState<Stats | null>(null)
+
+  function dlt(cur: number | null | undefined, prev: number | null | undefined, unit = '', better: 'high' | 'low' = 'high') {
+    if (!compareOn || !prevStats || cur == null || prev == null) return undefined
+    const d = Math.round((cur - prev) * 10) / 10
+    if (d === 0) return { text: 'no change', good: null as boolean | null }
+    const up = d > 0
+    return { text: `${up ? '▲' : '▼'} ${Math.abs(d)}${unit}`, good: (better === 'high' ? up : !up) as boolean | null }
+  }
 
   function goToTab(t: string) {
     setTab(t)
@@ -204,6 +220,34 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
     if (res.ok) setStats(await res.json())
     setLoading(false)
   }, [branchFilter, outletFilter, groupFilter, startDate, endDate])
+
+  // The period of equal length straight before the chosen dates
+  useEffect(() => {
+    if (!restored || !compareOn || !startDate || !endDate) {
+      setPrevStats(null)
+      return
+    }
+    const st = new Date(startDate + 'T00:00:00')
+    const en = new Date(endDate + 'T00:00:00')
+    const days = Math.round((en.getTime() - st.getTime()) / 86400000) + 1
+    if (!(days >= 1)) {
+      setPrevStats(null)
+      return
+    }
+    const pe = new Date(st)
+    pe.setDate(pe.getDate() - 1)
+    const ps = new Date(pe)
+    ps.setDate(ps.getDate() - (days - 1))
+    const f = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const q = new URLSearchParams({ branch: branchFilter, outlet: outletFilter, startDate: f(ps), endDate: f(pe) })
+    if (groupFilter !== 'all') q.set('group', groupFilter)
+    let cancelled = false
+    fetch(`/api/dashboard/stats?${q.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancelled) setPrevStats(d) })
+      .catch(() => { if (!cancelled) setPrevStats(null) })
+    return () => { cancelled = true }
+  }, [restored, compareOn, startDate, endDate, branchFilter, outletFilter, groupFilter])
 
   useEffect(() => {
     try {
@@ -957,6 +1001,11 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               </button>
             )}
           </div>
+          <label className="flex items-center gap-2 text-xs text-brown-light font-body cursor-pointer">
+            <input type="checkbox" checked={compareOn} onChange={(e) => setCompareOn(e.target.checked)} />
+            Compare with the previous period
+            {compareOn && !(startDate && endDate) && <span className="text-orange">(pick a From and To date)</span>}
+          </label>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
             <a
               href="/dashboard/feedback"
@@ -1014,21 +1063,23 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                 </button>
               )}
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              <StatCard icon={<MessageSquare size={20} />} label="Total Feedback" value={stats.totalCount} href={feedbackLink()} />
-              <StatCard icon={<Star size={20} />} label="Overall Avg" value={stats.avgOverall || '—'} onClick={() => goToTab('trends')} />
+              <StatCard icon={<MessageSquare size={20} />} label="Total Feedback" value={stats.totalCount} href={feedbackLink()} delta={dlt(stats.totalCount, prevStats?.totalCount)} />
+              <StatCard icon={<Star size={20} />} label="Overall Avg" value={stats.avgOverall || '—'} onClick={() => goToTab('trends')} delta={dlt(stats.avgOverall || null, prevStats?.avgOverall || null)} />
               <StatCard
                 icon={<ThumbsUp size={20} />}
                 label={`NPS (${stats.nps.responses} resp.)`}
                 value={stats.nps.score ?? '—'}
                 onClick={() => goToTab('trends')}
+                delta={dlt(stats.nps.score, prevStats?.nps.score)}
               />
               <StatCard
                 icon={<Smile size={20} />}
                 label={`CSAT (${stats.csat.totalRatings} ratings)`}
                 value={stats.csat.percent != null ? `${stats.csat.percent}%` : '—'}
                 onClick={() => goToTab('trends')}
+                delta={dlt(stats.csat.percent, prevStats?.csat.percent, ' pts')}
               />
-              <StatCard icon={<Users2 size={20} />} label="Repeat Guests" value={stats.repeatGuestCount} onClick={() => goToTab('people')} />
+              <StatCard icon={<Users2 size={20} />} label="Repeat Guests" value={stats.repeatGuestCount} onClick={() => goToTab('people')} delta={dlt(stats.repeatGuestCount, prevStats?.repeatGuestCount)} />
             </div>
 
             <div className="bg-brown rounded-2xl p-5 md:p-6 shadow-sm text-cream">

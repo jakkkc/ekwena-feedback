@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
+import { logActivity } from '@/lib/activity'
 import { isBranch } from '@/lib/venues'
 
 async function requireManager() {
@@ -23,7 +24,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  if (!(await requireManager())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const session = await requireManager()
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await req.json().catch(() => ({}))
   const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ').slice(0, 100) : ''
@@ -39,5 +41,6 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ error: 'Could not save. Please try again.' }, { status: 500 })
   }
+  await logActivity(session, 'group.add', name, { branch })
   return NextResponse.json({ success: true })
 }
