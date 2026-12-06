@@ -6,6 +6,7 @@ import { BRANCHES, OUTLETS, BRANCH_LABELS, OUTLET_LABELS } from '@/lib/venues'
 import { ResolveButton } from '../ResolveControls'
 import { QuickDates } from '../QuickDates'
 import { staffOf, staffKey } from '@/lib/staffNames'
+import { endOfDay, fmtDate as formatDay, startOfDay } from '@/lib/time'
 
 type Row = {
   id: string
@@ -81,7 +82,7 @@ function statusOf(r: Row): 'resolved' | 'open' | 'ok' {
 }
 
 function fmtDate(value: string) {
-  return new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return formatDay(value, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 function csvCell(v: string | number | null | undefined) {
@@ -161,8 +162,8 @@ export function FeedbackTable() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const fromD = from ? new Date(from + 'T00:00:00') : null
-    const toD = to ? new Date(to + 'T23:59:59.999') : null
+    const fromD = from ? startOfDay(from) : null
+    const toD = to ? endOfDay(to) : null
     const list = rows.filter((r) => {
       if (branch !== 'all' && r.branch !== branch) return false
       if (outlet !== 'all' && r.outlet !== outlet) return false

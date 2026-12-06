@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { DASHBOARD_REFRESH_EVENT } from './DashboardNav'
+import { fmtDateTime } from '@/lib/time'
 
 type Entry = {
   id: string | number
@@ -42,7 +43,7 @@ function describe(e: Entry) {
 }
 
 function when(iso: string) {
-  return new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return fmtDateTime(iso, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
 const selectCls = 'bg-beige-light border border-beige rounded-full px-3 py-1.5 text-sm font-body text-brown'

@@ -7,6 +7,7 @@ import { BRANCH_LABELS, OUTLET_LABELS } from '@/lib/venues'
 import { DASHBOARD_REFRESH_EVENT } from './DashboardNav'
 import { QuickDates } from './QuickDates'
 import { staffOf, staffKey } from '@/lib/staffNames'
+import { addDays, endOfDay, firstOfMonth, fmtDateTime, hourOf, lastOfPreviousMonth, startOfDay, todayNairobi, weekdayOf } from '@/lib/time'
 
 type Row = {
   id: string
@@ -81,36 +82,27 @@ const BL = BRANCH_LABELS as unknown as Record<string, string>
 const OL = OUTLET_LABELS as unknown as Record<string, string>
 const LOW_SAMPLE = 10
 
-function iso(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+// All dates are Nairobi calendar days.
 function daypartOf(d: Date) {
-  const h = d.getHours()
+  const h = hourOf(d)
   if (h >= 5 && h < 11) return 'breakfast'
   if (h >= 11 && h < 16) return 'lunch'
   if (h >= 16 && h < 22) return 'evening'
   return 'night'
 }
 function daytypeOf(d: Date) {
-  const w = d.getDay()
+  const w = weekdayOf(d)
   return w === 0 || w === 6 ? 'weekend' : 'weekday'
 }
 function thisVsLastMonth(): [Side, Side] {
-  const n = new Date()
-  const a = { value: '', from: iso(new Date(n.getFullYear(), n.getMonth(), 1)), to: iso(n) }
-  const b = {
-    value: '',
-    from: iso(new Date(n.getFullYear(), n.getMonth() - 1, 1)),
-    to: iso(new Date(n.getFullYear(), n.getMonth(), 0)),
-  }
+  const today = todayNairobi()
+  const a = { value: '', from: firstOfMonth(today), to: today }
+  const lastEnd = lastOfPreviousMonth(today)
+  const b = { value: '', from: firstOfMonth(lastEnd), to: lastEnd }
   return [a, b]
 }
 function last7VsPrev7(): [Side, Side] {
-  const day = (back: number) => {
-    const d = new Date()
-    d.setDate(d.getDate() - back)
-    return iso(d)
-  }
+  const day = (back: number) => addDays(todayNairobi(), -back)
   return [
     { value: '', from: day(6), to: day(0) },
     { value: '', from: day(13), to: day(7) },
@@ -134,8 +126,8 @@ function optionsFor(mode: Mode, rows: Row[]): Opt[] {
 function sideRows(rows: Row[], mode: Mode, sh: Shared, side: Side) {
   const from = mode === 'period' ? side.from : sh.from
   const to = mode === 'period' ? side.to : sh.to
-  const f = from ? new Date(from + 'T00:00:00') : null
-  const t = to ? new Date(to + 'T23:59:59.999') : null
+  const f = from ? startOfDay(from) : null
+  const t = to ? endOfDay(to) : null
   return rows.filter((r) => {
     const d = new Date(r.created_at)
     if (f && d < f) return false
@@ -327,7 +319,7 @@ export function CompareTab() {
         y += 5
       }
       doc.setFontSize(8)
-      doc.text(`Generated ${new Date().toLocaleString()}`, 14, y)
+      doc.text(`Generated ${fmtDateTime(new Date())}`, 14, y)
       y += 8
       doc.setFontSize(10)
       doc.setFont('helvetica', 'bold')
@@ -388,7 +380,7 @@ export function CompareTab() {
         doc.setTextColor(grey[0], grey[1], grey[2])
         doc.text(`Note: small sample (under ${LOW_SAMPLE} responses) for ${lowSide.join(' and ')}. Treat with care.`, 14, y)
       }
-      doc.save(`comparison-${iso(new Date())}.pdf`)
+      doc.save(`comparison-${todayNairobi()}.pdf`)
     } finally {
       setBusy(false)
     }

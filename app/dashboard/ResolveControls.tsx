@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { CheckCircle2, RotateCcw, ChevronDown, ChevronUp } from 'lucide-react'
+import { fmtDate } from '@/lib/time'
 
 export type ResolvedItem = {
   id: string
@@ -22,7 +23,7 @@ export type ResolvedItem = {
 
 function shortDate(value: string | null) {
   if (!value) return ''
-  return new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return fmtDate(value, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 export function ResolveButton({ id, onDone }: { id: string; onDone: () => void }) {

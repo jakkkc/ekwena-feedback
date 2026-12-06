@@ -17,6 +17,7 @@ import { ResolveButton, ResolvedList, type ResolvedItem } from './ResolveControl
 import { Tabs } from './Tabs'
 import { CompareTab } from './CompareTab'
 import { QuickDates } from './QuickDates'
+import { addDays, daysBetween, dayLabel, fmtDate, fmtDateTime, todayNairobi } from '@/lib/time'
 
 const BRANCH_NAMES: Record<string, string> = {
   cottages: 'Cottages',
@@ -148,7 +149,7 @@ function downloadCSV(rows: Stats['guestList']) {
       r.phone || '',
       BRANCH_NAMES[r.branch] || r.branch,
       r.outlet ? OUTLET_NAMES[r.outlet] || r.outlet : '',
-      new Date(r.createdAt).toLocaleDateString(),
+      fmtDate(r.createdAt, {}, 'en-GB'),
       r.isRepeat ? 'Yes' : 'No',
     ]
       .map((v) => `"${String(v).replace(/"/g, '""')}"`)
@@ -236,19 +237,14 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
       setPrevStats(null)
       return
     }
-    const st = new Date(startDate + 'T00:00:00')
-    const en = new Date(endDate + 'T00:00:00')
-    const days = Math.round((en.getTime() - st.getTime()) / 86400000) + 1
+    const days = daysBetween(startDate, endDate) + 1
     if (!(days >= 1)) {
       setPrevStats(null)
       return
     }
-    const pe = new Date(st)
-    pe.setDate(pe.getDate() - 1)
-    const ps = new Date(pe)
-    ps.setDate(ps.getDate() - (days - 1))
-    const f = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    const q = new URLSearchParams({ branch: branchFilter, outlet: outletFilter, startDate: f(ps), endDate: f(pe) })
+    const pe = addDays(startDate, -1)
+    const ps = addDays(pe, -(days - 1))
+    const q = new URLSearchParams({ branch: branchFilter, outlet: outletFilter, startDate: ps, endDate: pe })
     if (groupFilter !== 'all') q.set('group', groupFilter)
     let cancelled = false
     fetch(`/api/dashboard/stats?${q.toString()}`)
@@ -577,7 +573,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
 
       doc.setFontSize(9)
       doc.setTextColor(CAPTION)
-      doc.text(`Generated ${new Date().toLocaleString()}`, pageWidth / 2, pageHeight - 40, { align: 'center' })
+      doc.text(`Generated ${fmtDateTime(new Date())}`, pageWidth / 2, pageHeight - 40, { align: 'center' })
 
       doc.addPage()
       y = margin
@@ -792,7 +788,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
         stats.bestFeedback.slice(0, 15).forEach((n) => {
           const blocks: { text: string; bold?: boolean; italic?: boolean; size?: number; color?: string }[] = [
             {
-              text: `${BRANCH_NAMES[n.branch] || n.branch}${n.outlet ? ' · ' + (OUTLET_NAMES[n.outlet] || n.outlet) : ''}${n.groupName ? ' · ' + n.groupName : ''}  —  ${new Date(n.createdAt).toLocaleDateString()}`,
+              text: `${BRANCH_NAMES[n.branch] || n.branch}${n.outlet ? ' · ' + (OUTLET_NAMES[n.outlet] || n.outlet) : ''}${n.groupName ? ' · ' + n.groupName : ''}  —  ${fmtDate(n.createdAt, {}, 'en-GB')}`,
               bold: true,
               color: '#3E8B5C',
             },
@@ -822,7 +818,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
         stats.needsAttention.slice(0, 15).forEach((n) => {
           const blocks: { text: string; bold?: boolean; italic?: boolean; size?: number; color?: string }[] = [
             {
-              text: `${BRANCH_NAMES[n.branch] || n.branch}${n.outlet ? ' · ' + (OUTLET_NAMES[n.outlet] || n.outlet) : ''}${n.groupName ? ' · ' + n.groupName : ''}  —  ${new Date(n.createdAt).toLocaleDateString()}`,
+              text: `${BRANCH_NAMES[n.branch] || n.branch}${n.outlet ? ' · ' + (OUTLET_NAMES[n.outlet] || n.outlet) : ''}${n.groupName ? ' · ' + n.groupName : ''}  —  ${fmtDate(n.createdAt, {}, 'en-GB')}`,
               bold: true,
               color: ORANGE,
             },
@@ -857,7 +853,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
         } else {
           changes.forEach((c: { name: string; roleGroup: string; action: string; createdAt: string }) => {
             const color = c.action === 'added' ? '#3E8B5C' : '#B45309'
-            addLine(`${new Date(c.createdAt).toLocaleDateString()}  —  ${c.name} (${c.roleGroup}) was ${c.action}`, {
+            addLine(`${fmtDate(c.createdAt, {}, 'en-GB')}  —  ${c.name} (${c.roleGroup}) was ${c.action}`, {
               size: 9,
               color,
             })
@@ -877,7 +873,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
         stats.recentComments.forEach((c) => {
           addEntryCard([
             {
-              text: `${BRANCH_NAMES[c.branch] || c.branch}${c.outlet ? ' · ' + (OUTLET_NAMES[c.outlet] || c.outlet) : ''}  —  ${new Date(c.createdAt).toLocaleDateString()}`,
+              text: `${BRANCH_NAMES[c.branch] || c.branch}${c.outlet ? ' · ' + (OUTLET_NAMES[c.outlet] || c.outlet) : ''}  —  ${fmtDate(c.createdAt, {}, 'en-GB')}`,
               bold: true,
               color: ORANGE,
             },
@@ -898,7 +894,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
         drawPageChrome(i - 1, pageCount - 1)
       }
 
-      doc.save(`fb-guest-feedback-report-${new Date().toISOString().slice(0, 10)}.pdf`)
+      doc.save(`fb-guest-feedback-report-${todayNairobi()}.pdf`)
     } catch (err) {
       console.error('Report generation failed', err)
       const message = err instanceof Error ? err.message : String(err)
@@ -910,12 +906,12 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   }
   const trendFormatted = stats?.trend.map((t) => ({
     ...t,
-    label: new Date(t.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    label: dayLabel(t.date),
   }))
 
   const npsTrendFormatted = stats?.npsTrend.map((t) => ({
     ...t,
-    label: new Date(t.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    label: dayLabel(t.date),
   }))
 
   const branchComparisonFormatted = stats?.branchComparison.map((b) => ({
@@ -1502,7 +1498,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                             {n.groupName ? ` · ${n.groupName}` : ''}
                           </span>
                           <span className="text-xs text-brown-light font-body">
-                            {new Date(n.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                            {fmtDate(n.createdAt, { month: 'short', day: 'numeric' })}
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-3 text-xs text-green-700 font-body mb-1">
@@ -1556,7 +1552,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                             {n.groupName ? ` · ${n.groupName}` : ''}
                           </span>
                           <span className="text-xs text-brown-light font-body">
-                            {new Date(n.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                            {fmtDate(n.createdAt, { month: 'short', day: 'numeric' })}
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-3 text-xs text-brown-light font-body mb-1">
@@ -1622,7 +1618,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                           {c.outlet ? ` · ${OUTLET_NAMES[c.outlet] || c.outlet}` : ''}
                         </span>
                         <span className="text-xs text-brown-light font-body">
-                          {new Date(c.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                          {fmtDate(c.createdAt, { month: 'short', day: 'numeric' })}
                         </span>
                       </div>
                       <p className="text-brown font-body text-sm mb-1">{c.comment}</p>
@@ -1672,7 +1668,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                         <p className="text-xs text-brown-light">{g.phone}</p>
                       </div>
                       <span className="text-xs text-brown-light">
-                        {new Date(g.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        {fmtDate(g.createdAt, { month: 'short', day: 'numeric' })}
                       </span>
                     </div>
                   ))}

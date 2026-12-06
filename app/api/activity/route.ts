@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
+import { endOfDay, isDay, startOfDay } from '@/lib/time'
 
 const CATEGORIES = ['staff', 'feedback', 'settings', 'roster', 'group']
-const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 export async function GET(req: Request) {
   const session = await getSession()
@@ -25,8 +25,8 @@ export async function GET(req: Request) {
     .order('created_at', { ascending: false })
     .limit(limit)
   if (CATEGORIES.includes(category)) q = q.like('action', `${category}.%`)
-  if (DATE.test(from)) q = q.gte('created_at', `${from}T00:00:00+03:00`)
-  if (DATE.test(to)) q = q.lte('created_at', `${to}T23:59:59.999+03:00`)
+  if (isDay(from)) q = q.gte('created_at', startOfDay(from).toISOString())
+  if (isDay(to)) q = q.lte('created_at', endOfDay(to).toISOString())
 
   const { data, error } = await q
   if (error) return NextResponse.json({ error: 'Could not load activity.' }, { status: 500 })

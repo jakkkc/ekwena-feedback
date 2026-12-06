@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { LogOut, RefreshCw } from 'lucide-react'
 import { Logo } from '@/components/Logo'
+import { fmtDateTime } from '@/lib/time'
 
 export const DASHBOARD_REFRESH_EVENT = 'dashboard-refresh'
 
@@ -34,7 +35,7 @@ export function DashboardNav() {
         setCount(typeof data.needsAttentionCount === 'number' ? data.needsAttentionCount : null)
       }
     } catch {}
-    setUpdated(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))
+    setUpdated(fmtDateTime(new Date(), { hour: '2-digit', minute: '2-digit' }))
   }, [])
 
   useEffect(() => {

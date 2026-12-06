@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
+import { endOfDay, isDay, startOfDay } from '@/lib/time'
 
 export async function GET(req: NextRequest) {
   const session = await getSession()
@@ -15,8 +16,8 @@ export async function GET(req: NextRequest) {
   const supabase = createServiceClient()
   let query = supabase.from('roster_log').select('*').order('created_at', { ascending: false })
 
-  if (startDate) query = query.gte('created_at', startDate)
-  if (endDate) query = query.lte('created_at', endDate + 'T23:59:59')
+  if (isDay(startDate)) query = query.gte('created_at', startOfDay(startDate).toISOString())
+  if (isDay(endDate)) query = query.lte('created_at', endOfDay(endDate).toISOString())
 
   const { data, error } = await query
 

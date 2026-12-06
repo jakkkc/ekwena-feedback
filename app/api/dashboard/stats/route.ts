@@ -4,6 +4,7 @@ import { getSession } from '@/lib/session'
 import { getSettings } from '@/lib/settings'
 import { fetchAll } from '@/lib/fetchAll'
 import { staffOf, canonicalise } from '@/lib/staffNames'
+import { addDays, dayOf, isDay, todayNairobi } from '@/lib/time'
 
 type FeedbackRow = {
   id: string
@@ -74,8 +75,10 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
   const branchFilter = searchParams.get('branch') || 'all'
   const outletFilter = searchParams.get('outlet') || 'all'
-  const startDate = searchParams.get('startDate') || ''
-  const endDate = searchParams.get('endDate') || ''
+  const rawStart = searchParams.get('startDate')
+  const rawEnd = searchParams.get('endDate')
+  const startDate = isDay(rawStart) ? rawStart : ''
+  const endDate = isDay(rawEnd) ? rawEnd : ''
   const groupFilter = searchParams.get('group') || 'all'
 
   const supabase = createServiceClient()
@@ -96,7 +99,7 @@ export async function GET(req: NextRequest) {
 
   const matchesDate = (f: FeedbackRow) => {
     if (!startDate && !endDate) return true
-    const d = f.created_at.slice(0, 10)
+    const d = dayOf(f.created_at)
     if (startDate && d < startDate) return false
     if (endDate && d > endDate) return false
     return true
@@ -160,25 +163,17 @@ export async function GET(req: NextRequest) {
   }).filter((o) => o.count > 0)
 
   // --- Trend (custom range if given, else last 14 days) ---
+  // Days are Nairobi calendar days. With only one end of the range chosen, the other end
+  // defaults to today (or 14 days back) so the trend always matches the chosen dates.
   const trendDates: string[] = []
-  if (startDate && endDate) {
-    const d = new Date(startDate)
-    const end = new Date(endDate)
-    let guard = 0
-    while (d <= end && guard < 366) {
-      trendDates.push(d.toISOString().slice(0, 10))
-      d.setDate(d.getDate() + 1)
-      guard++
-    }
-  } else {
-    for (let i = 13; i >= 0; i--) {
-      const d = new Date()
-      d.setDate(d.getDate() - i)
-      trendDates.push(d.toISOString().slice(0, 10))
-    }
+  const trendEnd = endDate || todayNairobi()
+  const trendStart = startDate || addDays(trendEnd, -13)
+  for (let day = trendStart, guard = 0; day <= trendEnd && guard < 366; day = addDays(day, 1), guard++) {
+    trendDates.push(day)
   }
+  const dayByRow = new Map<string, string>(filtered.map((f) => [f.id, dayOf(f.created_at)]))
   const trend = trendDates.map((day) => {
-    const rows = filtered.filter((f) => f.created_at.slice(0, 10) === day)
+    const rows = filtered.filter((f) => dayByRow.get(f.id) === day)
     return {
       date: day,
       avgOverall: rows.length ? average(rows.map(overallOf)) : null,
@@ -222,7 +217,7 @@ export async function GET(req: NextRequest) {
 
   // --- NPS trend over the same day range as the rating trend ---
   const npsTrend = trendDates.map((day) => {
-    const rows = filtered.filter((f) => f.created_at.slice(0, 10) === day && f.nps_score != null)
+    const rows = filtered.filter((f) => dayByRow.get(f.id) === day && f.nps_score != null)
     if (rows.length === 0) return { date: day, score: null, responses: 0 }
     const p = rows.filter((f) => (f.nps_score as number) >= 9).length
     const d = rows.filter((f) => (f.nps_score as number) <= 6).length
