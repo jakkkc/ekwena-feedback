@@ -6,6 +6,8 @@ import { BRANCHES, OUTLETS, BRANCH_LABELS, OUTLET_LABELS } from '@/lib/venues'
 import { ResolveButton } from '../ResolveControls'
 import { QuickDates } from '../QuickDates'
 import { staffOf, staffKey } from '@/lib/staffNames'
+import { isFlagged, type AttentionRules } from '@/lib/attention'
+import { useAttentionRules } from '../useAttentionRules'
 import { endOfDay, fmtDate as formatDay, startOfDay } from '@/lib/time'
 
 type Row = {
@@ -74,13 +76,9 @@ function overallOf(r: Row) {
   return Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10
 }
 
-function isLow(r: Row) {
-  return ratingsOf(r).some((v) => v <= 2) || (r.nps_score != null && r.nps_score <= 6)
-}
-
-function statusOf(r: Row): 'resolved' | 'open' | 'ok' {
+function statusOf(r: Row, rules: AttentionRules): 'resolved' | 'open' | 'ok' {
   if (r.resolved_at) return 'resolved'
-  return isLow(r) ? 'open' : 'ok'
+  return isFlagged(r, rules) ? 'open' : 'ok'
 }
 
 function fmtDate(value: string) {
@@ -98,6 +96,7 @@ function cmpBill(a: string, b: string) {
 }
 
 export function FeedbackTable() {
+  const rules = useAttentionRules()
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -171,9 +170,9 @@ export function FeedbackTable() {
       if (outlet !== 'all' && r.outlet !== outlet) return false
       if (group !== 'all' && r.group_name !== group) return false
       if (source !== 'all' && (r.source || 'tablet') !== source) return false
-      if (status !== 'all' && statusOf(r) !== status) return false
+      if (status !== 'all' && statusOf(r, rules) !== status) return false
       if (staff !== 'all' && !staffOf(r).some((n) => staffKey(n) === staffKey(staff))) return false
-      if (cat && !CATEGORY_FILTERS[cat].get(r).some((v) => v != null && v <= 2)) return false
+      if (cat && !CATEGORY_FILTERS[cat].get(r).some((v) => v != null && v <= rules.attention_rating_max)) return false
       const d = new Date(r.created_at)
       if (fromD && d < fromD) return false
       if (toD && d > toD) return false
@@ -199,7 +198,7 @@ export function FeedbackTable() {
       return (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) * dir
     })
     return list
-  }, [rows, search, branch, outlet, group, source, status, staff, cat, from, to, sortKey, sortDir])
+  }, [rows, rules, search, branch, outlet, group, source, status, staff, cat, from, to, sortKey, sortDir])
 
   const staffOptions = useMemo(
     () => Array.from(new Set(rows.flatMap((r) => staffOf(r)))).sort((a, b) => a.localeCompare(b)),
@@ -238,7 +237,7 @@ export function FeedbackTable() {
     ]
     const lines = [header.map(csvCell).join(',')]
     filtered.forEach((r) => {
-      const st = statusOf(r)
+      const st = statusOf(r, rules)
       lines.push(
         [
           fmtDate(r.created_at),
@@ -328,7 +327,7 @@ export function FeedbackTable() {
               onClick={() => { setCat(''); setPage(1) }}
               className="mt-2 inline-flex items-center gap-1.5 bg-orange/10 border border-orange text-brown rounded-full px-3 py-1 text-xs font-body hover:bg-orange/20 transition"
             >
-              Filtered by: {CATEGORY_FILTERS[cat].label} · low ratings (1-2) <span aria-hidden>✕</span>
+              Filtered by: {CATEGORY_FILTERS[cat].label} · low ratings (1-{rules.attention_rating_max}) <span aria-hidden>✕</span>
             </button>
           )}
         </div>
@@ -422,7 +421,7 @@ export function FeedbackTable() {
                 </tr>
               )}
               {pageRows.map((r) => {
-                const st = statusOf(r)
+                const st = statusOf(r, rules)
                 const open = openId === r.id
                 const detail: { label: string; value: number | null }[] = [
                   { label: 'Food', value: r.food_rating },
@@ -461,7 +460,7 @@ export function FeedbackTable() {
                         <td colSpan={8} className="p-4">
                           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs mb-2">
                             {detail.map((d) => (
-                              <span key={d.label} className={(d.value as number) <= 2 ? 'text-red-700 font-semibold' : 'text-brown-light'}>
+                              <span key={d.label} className={(d.value as number) <= rules.attention_rating_max ? 'text-red-700 font-semibold' : 'text-brown-light'}>
                                 {d.label} {d.value} ★
                               </span>
                             ))}

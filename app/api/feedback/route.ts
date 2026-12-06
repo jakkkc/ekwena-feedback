@@ -4,6 +4,8 @@ import { getSession } from '@/lib/session'
 import { usesGroupName, MAX_RESPONSES_PER_BILL } from '@/lib/venues'
 import { insertFeedback, resolveStaff } from '@/lib/feedbackInsert'
 import { sanitizeCapturedAt } from '@/lib/time'
+import { getSettings } from '@/lib/settings'
+import { billResponseCount, effectiveBillLimit } from '@/lib/billLimit'
 
 const HOW_HEARD_OPTIONS = ['online', 'referral', 'repeat_guest', 'other']
 
@@ -85,6 +87,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Please select a valid group' }, { status: 400 })
     }
     groupName = match.name
+  }
+
+  // A retry of something already saved is a success, even if the bill is now full.
+  if (submissionId) {
+    const { data: already } = await supabase
+      .from('feedback')
+      .select('id')
+      .eq('submission_id', submissionId)
+      .maybeSingle()
+    if (already) return NextResponse.json({ success: true, duplicate: true })
+  }
+
+  // The "Responses per bill" rule, enforced here as well as in the check-bill pre-check.
+  if (!grouped) {
+    const used = await billResponseCount(supabase, String(bill_number))
+    if (used !== null && used >= effectiveBillLimit(await getSettings())) {
+      return NextResponse.json({ error: 'This bill has reached the maximum number of responses.' }, { status: 409 })
+    }
   }
 
   const staff = await resolveStaff(supabase, served_by_list, served_by)

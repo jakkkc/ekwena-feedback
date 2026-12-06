@@ -151,7 +151,7 @@ export function RulesManager() {
           <p className="text-sm text-brown-light">Limits how many responses one bill and one internet connection can send.</p>
         </div>
         <div className="flex flex-wrap gap-5">
-          <Field label="Responses per bill" hint="most one bill can have" value={form.max_responses_per_bill} onChange={(v) => set('max_responses_per_bill', v)} />
+          <Field label="Responses per bill" hint="most one bill can have, up to 7" value={form.max_responses_per_bill} onChange={(v) => set('max_responses_per_bill', v)} />
           <Field label="Per connection" hint="guest forms, normal outlets" value={form.rate_limit_max} onChange={(v) => set('rate_limit_max', v)} />
           <Field label="Per connection, Eswara" hint="a whole room shares one" value={form.rate_limit_group_max} onChange={(v) => set('rate_limit_group_max', v)} />
           <Field label="Time window" hint="minutes for the two limits above" value={form.rate_limit_window_minutes} onChange={(v) => set('rate_limit_window_minutes', v)} />

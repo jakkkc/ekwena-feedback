@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSettings } from '@/lib/settings'
+import { effectiveBillLimit } from '@/lib/billLimit'
 import { getSession } from '@/lib/session'
 
 export async function GET(req: NextRequest) {
@@ -27,6 +28,6 @@ export async function GET(req: NextRequest) {
   }
 
   const used = count ?? 0
-  const max = (await getSettings()).max_responses_per_bill
+  const max = effectiveBillLimit(await getSettings())
   return NextResponse.json({ available: used < max, used, max })
 }

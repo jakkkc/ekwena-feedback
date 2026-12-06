@@ -7,6 +7,8 @@ import { BRANCH_LABELS, OUTLET_LABELS } from '@/lib/venues'
 import { DASHBOARD_REFRESH_EVENT } from './DashboardNav'
 import { QuickDates } from './QuickDates'
 import { staffOf, staffKey } from '@/lib/staffNames'
+import { isFlagged, type AttentionRules } from '@/lib/attention'
+import { useAttentionRules } from './useAttentionRules'
 import { addDays, endOfDay, firstOfMonth, fmtDateTime, hourOf, lastOfPreviousMonth, startOfDay, todayNairobi, weekdayOf } from '@/lib/time'
 
 type Row = {
@@ -161,7 +163,7 @@ function avg(v: number[]) {
   return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 100) / 100 : null
 }
 
-function metricsOf(rows: Row[]): Metrics {
+function metricsOf(rows: Row[], rules: AttentionRules): Metrics {
   const all: number[] = []
   const cats: Record<string, number | null> = {}
   CATS.forEach((c) => {
@@ -172,11 +174,7 @@ function metricsOf(rows: Row[]): Metrics {
   const scores = rows.map((r) => r.nps_score).filter((x): x is number => x != null)
   const prom = scores.filter((s) => s >= 9).length
   const det = scores.filter((s) => s <= 6).length
-  const attention = rows.filter((r) => {
-    if (r.resolved_at) return false
-    const low = CATS.some((c) => c.key !== 'wifi' && (c.get(r) ?? 5) <= 2)
-    return low || (r.nps_score != null && r.nps_score <= 6)
-  }).length
+  const attention = rows.filter((r) => !r.resolved_at && isFlagged(r, rules)).length
   return {
     n: rows.length,
     overall: avg(all),
@@ -209,6 +207,7 @@ const A_COLOR = '#BF6B34'
 const B_COLOR = '#5D4037'
 
 export function CompareTab() {
+  const rules = useAttentionRules()
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -265,8 +264,8 @@ export function CompareTab() {
   }
 
   const options = optionsFor(mode, rows)
-  const ma = metricsOf(sideRows(rows, mode, sh, sides[0]))
-  const mb = metricsOf(sideRows(rows, mode, sh, sides[1]))
+  const ma = metricsOf(sideRows(rows, mode, sh, sides[0]), rules)
+  const mb = metricsOf(sideRows(rows, mode, sh, sides[1]), rules)
   const labelOf = (s: Side) =>
     mode === 'period'
       ? `${s.from || 'start'} to ${s.to || 'today'}`

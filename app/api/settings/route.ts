@@ -3,6 +3,7 @@ import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
 import { logActivity } from '@/lib/activity'
 import { getSettings, DEFAULT_SETTINGS, type AppSettings } from '@/lib/settings'
+import { MAX_RESPONSES_PER_BILL } from '@/lib/venues'
 
 const QUESTIONS = ['food', 'service', 'ambiance', 'hostess', 'cleanliness', 'value', 'wait_time', 'wifi']
 
@@ -15,7 +16,7 @@ function clean(body: Record<string, unknown>): { values: Partial<AppSettings>; e
   const nums: [keyof AppSettings, number, number, string][] = [
     ['attention_rating_max', 1, 4, 'The rating level must be 1 to 4'],
     ['attention_nps_max', 0, 8, 'The NPS level must be 0 to 8'],
-    ['max_responses_per_bill', 1, 50, 'Responses per bill must be 1 to 50'],
+    ['max_responses_per_bill', 1, MAX_RESPONSES_PER_BILL, `Responses per bill must be 1 to ${MAX_RESPONSES_PER_BILL} (the database allows no more than ${MAX_RESPONSES_PER_BILL} per bill)`],
     ['rate_limit_max', 1, 1000, 'The normal limit must be 1 to 1000'],
     ['rate_limit_group_max', 1, 5000, 'The Eswara limit must be 1 to 5000'],
     ['rate_limit_window_minutes', 1, 120, 'The time window must be 1 to 120 minutes'],

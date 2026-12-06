@@ -4,6 +4,7 @@ import { createServiceClient } from '@/lib/supabase/server'
 import { getSettings } from '@/lib/settings'
 import { isBranch, isOutlet, usesGroupName, MAX_RESPONSES_PER_BILL } from '@/lib/venues'
 import { insertFeedback, resolveStaff } from '@/lib/feedbackInsert'
+import { billResponseCount, effectiveBillLimit } from '@/lib/billLimit'
 
 const HOW_HEARD_OPTIONS = ['online', 'referral', 'repeat_guest', 'other']
 const RATE_LIMIT_MAX = 20
@@ -112,6 +113,14 @@ export async function POST(req: NextRequest) {
       { error: 'Too many submissions from this connection. Please try again in a few minutes.' },
       { status: 429 }
     )
+  }
+
+  // The "Responses per bill" rule, enforced here as well as in the check-bill pre-check.
+  if (!grouped) {
+    const used = await billResponseCount(supabase, bill_number as string)
+    if (used !== null && used >= effectiveBillLimit(cfg)) {
+      return NextResponse.json({ error: 'This bill has reached the maximum number of responses.' }, { status: 409 })
+    }
   }
 
   const staff = await resolveStaff(supabase, body.served_by_list, body.served_by)

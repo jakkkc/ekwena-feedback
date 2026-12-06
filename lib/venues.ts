@@ -41,5 +41,6 @@ export function usesGroupName(outlet: string | null | undefined) {
   return !!outlet && GROUP_NAME_OUTLETS.includes(outlet)
 }
 
-// Most feedback responses allowed for one bill (also enforced in the database).
+// Hard ceiling on responses per bill. The database enforces this on every insert, so the
+// "Responses per bill" rule can lower the limit but not raise it past this.
 export const MAX_RESPONSES_PER_BILL = 7
