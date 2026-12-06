@@ -50,13 +50,20 @@ export default function LoginPage() {
     setLoading(true)
     setError('')
 
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pin, ...extra }),
-    })
-
-    const data = await res.json()
+    let res: Response
+    let data: { error?: string; needsDetails?: boolean; role?: string }
+    try {
+      res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin, ...extra }),
+      })
+      data = await res.json()
+    } catch {
+      setLoading(false)
+      setError('Could not reach the server. Check the connection and try again.')
+      return
+    }
     setLoading(false)
 
     if (!res.ok) {
