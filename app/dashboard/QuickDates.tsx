@@ -30,7 +30,7 @@ export function QuickDates({
 }: {
   from: string
   to: string
-  onChange: (from: string, to: string) => void
+  onChange: (from: string, to: string, key?: string) => void
 }) {
   const [list, setList] = useState<Preset[]>([])
   useEffect(() => {
@@ -47,7 +47,7 @@ export function QuickDates({
             type="button"
             onClick={() => {
               const fresh = presetsFor().find((x) => x.key === p.key) || p
-              onChange(fresh.from, fresh.to)
+              onChange(fresh.from, fresh.to, p.key)
             }}
             className={`shrink-0 px-3 py-1 rounded-full text-xs font-body border transition ${
               active ? 'bg-orange text-cream border-orange' : 'bg-beige-light text-brown border-beige hover:border-orange'

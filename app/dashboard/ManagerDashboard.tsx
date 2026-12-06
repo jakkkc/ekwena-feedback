@@ -215,6 +215,10 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
     (outletFilter !== 'all' ? ` · ${OUTLET_NAMES[outletFilter] || outletFilter}` : '')
   const [staff, setStaff] = useState<StaffMember[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  // Which quick-date chip is on ("today", "week"...), so it can be recalculated on the next visit.
+  const [rangeKey, setRangeKey] = useState('')
+  const statsRequest = useRef(0)
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null)
   const [newPin, setNewPin] = useState('')
   const [pinError, setPinError] = useState('')
@@ -231,14 +235,29 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   const howHeardRef = useRef<HTMLDivElement>(null)
 
   const loadStats = useCallback(async () => {
+    // Only the newest request may update the screen: a slow earlier one must not overwrite it.
+    const request = ++statsRequest.current
     setLoading(true)
     const params = new URLSearchParams({ branch: branchFilter, outlet: outletFilter })
     if (groupFilter !== 'all') params.set('group', groupFilter)
     if (startDate) params.set('startDate', startDate)
     if (endDate) params.set('endDate', endDate)
-    const res = await fetch(`/api/dashboard/stats?${params.toString()}`)
-    if (res.ok) setStats(await res.json())
-    setLoading(false)
+    try {
+      const res = await fetch(`/api/dashboard/stats?${params.toString()}`)
+      if (request !== statsRequest.current) return
+      if (res.status === 401) {
+        setLoadError('Your session has ended. Please log in again.')
+      } else if (!res.ok) {
+        setLoadError('Could not load the numbers. Please try again.')
+      } else {
+        setStats(await res.json())
+        setLoadError('')
+      }
+    } catch {
+      if (request !== statsRequest.current) return
+      setLoadError('Could not reach the server. Check the connection and try again.')
+    }
+    if (request === statsRequest.current) setLoading(false)
   }, [branchFilter, outletFilter, groupFilter, startDate, endDate])
 
   // The period of equal length straight before the chosen dates
@@ -272,8 +291,16 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
         if (v.branch === 'all' || v.branch === 'cottages' || v.branch === 'tuuti') setBranchFilter(v.branch)
         if (typeof v.outlet === 'string') setOutletFilter(v.outlet)
         if (typeof v.group === 'string') setGroupFilter(v.group)
-        if (typeof v.start === 'string') setStartDate(v.start)
-        if (typeof v.end === 'string') setEndDate(v.end)
+        // A chosen chip ("Today", "This week"...) is recalculated, so it is never a stale date.
+        const chip = typeof v.range === 'string' ? presetsFor().find((p) => p.key === v.range) : undefined
+        if (chip) {
+          setStartDate(chip.from)
+          setEndDate(chip.to)
+          setRangeKey(chip.key)
+        } else {
+          if (typeof v.start === 'string') setStartDate(v.start)
+          if (typeof v.end === 'string') setEndDate(v.end)
+        }
         if (['overview', 'trends', 'people', 'groups', 'comments', 'compare'].includes(v.tab)) setTab(v.tab)
       }
     } catch {}
@@ -284,10 +311,10 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
     if (!restored) return
     try {
       localStorage.setItem('dash_state_v1', JSON.stringify({
-        tab, branch: branchFilter, outlet: outletFilter, group: groupFilter, start: startDate, end: endDate,
+        tab, branch: branchFilter, outlet: outletFilter, group: groupFilter, start: startDate, end: endDate, range: rangeKey,
       }))
     } catch {}
-  }, [restored, tab, branchFilter, outletFilter, groupFilter, startDate, endDate])
+  }, [restored, tab, branchFilter, outletFilter, groupFilter, startDate, endDate, rangeKey])
 
   useEffect(() => {
     if (!restored) return
@@ -302,12 +329,15 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
 
   useEffect(() => {
     fetch('/api/staff')
-      .then((res) => res.json())
+      .then((res) => (res.ok ? res.json() : { staff: [] }))
       .then((data) => setStaff(data.staff || []))
+      .catch(() => {})
   }, [])
 
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' })
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+    } catch {}
     router.push('/login')
   }
 
@@ -319,14 +349,21 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
     }
     setPinSaving(true)
     setPinError('')
-    const res = await fetch(`/api/staff/${editingStaffId}/pin`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ newPin }),
-    })
+    let res: Response
+    try {
+      res = await fetch(`/api/staff/${editingStaffId}/pin`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newPin }),
+      })
+    } catch {
+      setPinSaving(false)
+      setPinError('Could not reach the server. Check the connection and try again.')
+      return
+    }
     setPinSaving(false)
     if (!res.ok) {
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       setPinError(data.error || 'Failed to update PIN')
       return
     }
@@ -992,7 +1029,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               </select>
             </div>
           )}
-          <QuickDates from={startDate} to={endDate} onChange={(f, t) => { setStartDate(f); setEndDate(t) }} />
+          <QuickDates from={startDate} to={endDate} onChange={(f, t, key) => { setStartDate(f); setEndDate(t); setRangeKey(key || '') }} />
           {!(customOpen || customActive) && (
             <button
               type="button"
@@ -1008,19 +1045,19 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             <input
               type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              onChange={(e) => { setStartDate(e.target.value); setRangeKey('') }}
               className="min-w-0 flex-1 sm:flex-none rounded-full border border-beige px-3 py-1.5 text-xs font-body text-brown bg-cream focus:outline-none focus:border-orange"
             />
             <label className="text-xs text-brown-light font-body">To</label>
             <input
               type="date"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={(e) => { setEndDate(e.target.value); setRangeKey('') }}
               className="min-w-0 flex-1 sm:flex-none rounded-full border border-beige px-3 py-1.5 text-xs font-body text-brown bg-cream focus:outline-none focus:border-orange"
             />
             {(startDate || endDate) && (
               <button
-                onClick={() => { setStartDate(''); setEndDate('') }}
+                onClick={() => { setStartDate(''); setEndDate(''); setRangeKey('') }}
                 className="text-xs text-brown-light underline font-body"
               >
                 Clear dates
@@ -1071,10 +1108,28 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
 
         {tab === 'compare' ? (
           <CompareTab />
-        ) : loading || !stats ? (
-          <p className="text-brown-light font-body">Loading stats...</p>
+        ) : !stats ? (
+          loadError ? (
+            <div className="bg-red-50 border border-red-300 text-red-800 rounded-2xl px-4 py-3 font-body text-sm flex items-center justify-between gap-3">
+              <span>{loadError}</span>
+              <button onClick={loadStats} disabled={loading} className="shrink-0 underline font-semibold disabled:opacity-50">
+                {loading ? 'Trying...' : 'Try again'}
+              </button>
+            </div>
+          ) : (
+            <p className="text-brown-light font-body">Loading stats...</p>
+          )
         ) : (
           <>
+            {loadError && (
+              <div className="bg-red-50 border border-red-300 text-red-800 rounded-2xl px-4 py-3 font-body text-sm flex items-center justify-between gap-3">
+                <span>{loadError} These numbers may be out of date.</span>
+                <button onClick={loadStats} disabled={loading} className="shrink-0 underline font-semibold disabled:opacity-50">
+                  {loading ? 'Trying...' : 'Try again'}
+                </button>
+              </div>
+            )}
+            {loading && <p className="text-xs text-brown-light font-body">Updating...</p>}
             {(tab === 'overview' || printAll) && (
               <>
               {stats.needsAttentionCount > 0 && (

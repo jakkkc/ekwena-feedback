@@ -222,8 +222,14 @@ export function FeedbackTable() {
   async function reopen(id: string) {
     setBusyId(id)
     try {
-      await fetch(`/api/feedback/${id}/resolve`, { method: 'DELETE' })
-      await load()
+      const res = await fetch(`/api/feedback/${id}/resolve`, { method: 'DELETE' })
+      if (!res.ok) {
+        setError('Could not reopen. Please try again.')
+      } else {
+        await load()
+      }
+    } catch {
+      setError('Could not reopen. Check your connection and try again.')
     } finally {
       setBusyId('')
     }
