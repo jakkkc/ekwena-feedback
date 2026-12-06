@@ -15,6 +15,7 @@ type Row = {
   group_name: string | null
   served_by: string | null
   served_by_list?: string[] | null
+  how_heard?: string | null
   food_rating: number
   service_rating: number
   ambiance_rating: number
@@ -28,7 +29,7 @@ type Row = {
   resolved_at: string | null
 }
 
-type Mode = 'period' | 'branch' | 'outlet' | 'group' | 'daypart' | 'daytype' | 'staff'
+type Mode = 'period' | 'branch' | 'outlet' | 'group' | 'daypart' | 'daytype' | 'guest' | 'staff'
 type Side = { value: string; from: string; to: string }
 type Shared = { branch: string; outlet: string; from: string; to: string }
 type Opt = { value: string; label: string }
@@ -40,6 +41,7 @@ const MODES: { key: Mode; label: string }[] = [
   { key: 'group', label: 'Group vs group' },
   { key: 'daypart', label: 'Time of day' },
   { key: 'daytype', label: 'Weekday vs weekend' },
+  { key: 'guest', label: 'New vs repeat guests' },
   { key: 'staff', label: 'Staff vs staff' },
 ]
 
@@ -59,6 +61,10 @@ const DAYPARTS: Opt[] = [
   { value: 'lunch', label: 'Lunch (11am-4pm)' },
   { value: 'evening', label: 'Evening (4pm-10pm)' },
   { value: 'night', label: 'Night (10pm-5am)' },
+]
+const GUESTTYPES: Opt[] = [
+  { value: 'repeat', label: 'Repeat guests' },
+  { value: 'new', label: 'New guests' },
 ]
 const DAYTYPES: Opt[] = [
   { value: 'weekday', label: 'Weekdays (Mon-Fri)' },
@@ -114,6 +120,7 @@ function optionsFor(mode: Mode, rows: Row[]): Opt[] {
   if (mode === 'staff') return uniq(rows.flatMap((r) => staffOf(r))).map((v) => ({ value: v, label: v }))
   if (mode === 'daypart') return DAYPARTS
   if (mode === 'daytype') return DAYTYPES
+  if (mode === 'guest') return GUESTTYPES
   return []
 }
 
@@ -136,6 +143,7 @@ function sideRows(rows: Row[], mode: Mode, sh: Shared, side: Side) {
     if (mode === 'staff' && !staffOf(r).some((n) => staffKey(n) === staffKey(side.value))) return false
     if (mode === 'daypart' && daypartOf(d) !== side.value) return false
     if (mode === 'daytype' && daytypeOf(d) !== side.value) return false
+    if (mode === 'guest' && (r.how_heard === 'repeat_guest' ? 'repeat' : 'new') !== side.value) return false
     return true
   })
 }
@@ -423,6 +431,17 @@ export function CompareTab() {
             </button>
           ))}
         </div>
+
+        {mode === 'guest' && (
+          <p className="text-xs text-brown-light font-body">
+            Repeat guests are responses where the guest chose &quot;Repeat Guest&quot; for how they heard about us. Everyone else counts as new.
+          </p>
+        )}
+        {mode === 'staff' && (
+          <p className="text-xs text-brown-light font-body">
+            A response that names several staff counts in full for each of them.
+          </p>
+        )}
 
         {mode === 'period' && (
           <div className="flex gap-2 flex-wrap">
