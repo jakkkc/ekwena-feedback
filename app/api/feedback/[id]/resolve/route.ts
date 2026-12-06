@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
+import { logActivity } from '@/lib/activity'
 
 async function requireManager() {
   const session = await getSession()
@@ -38,11 +39,14 @@ export async function POST(
       resolution_note: note,
     })
     .eq('id', id)
-    .select('id')
+    .select('id, bill_number, group_name')
     .maybeSingle()
 
   if (error) return NextResponse.json({ error: 'Could not save. Please try again.' }, { status: 500 })
   if (!data) return NextResponse.json({ error: 'Feedback not found' }, { status: 404 })
+  const d = data as { bill_number?: string | null; group_name?: string | null }
+  const label = d.group_name || (d.bill_number ? 'Bill ' + d.bill_number : 'a response')
+  await logActivity(session, 'feedback.resolve', label, { feedbackId: id, note })
   return NextResponse.json({ success: true })
 }
 
@@ -62,10 +66,13 @@ export async function DELETE(
     .from('feedback')
     .update({ resolved_at: null, resolved_by: null, resolution_note: null })
     .eq('id', id)
-    .select('id')
+    .select('id, bill_number, group_name')
     .maybeSingle()
 
   if (error) return NextResponse.json({ error: 'Could not save. Please try again.' }, { status: 500 })
   if (!data) return NextResponse.json({ error: 'Feedback not found' }, { status: 404 })
+  const d = data as { bill_number?: string | null; group_name?: string | null }
+  const label = d.group_name || (d.bill_number ? 'Bill ' + d.bill_number : 'a response')
+  await logActivity(session, 'feedback.reopen', label, { feedbackId: id })
   return NextResponse.json({ success: true })
 }

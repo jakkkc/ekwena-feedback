@@ -6,6 +6,7 @@ import { RosterManager } from '../RosterManager'
 import { EventGroupsManager } from '../EventGroupsManager'
 import { LoginsManager } from '../LoginsManager'
 import { RulesManager } from '../RulesManager'
+import { ActivityLog } from '../ActivityLog'
 
 export function StaffSettingsClient() {
   const [tab, setTab] = useState('team')
@@ -22,6 +23,7 @@ export function StaffSettingsClient() {
             { key: 'logins', label: 'Logins' },
             { key: 'groups', label: 'Event Groups' },
             { key: 'rules', label: 'Rules' },
+            { key: 'activity', label: 'Activity' },
           ]}
           active={tab}
           onChange={setTab}
@@ -30,6 +32,7 @@ export function StaffSettingsClient() {
         {tab === 'logins' && <LoginsManager />}
         {tab === 'groups' && <EventGroupsManager />}
         {tab === 'rules' && <RulesManager />}
+        {tab === 'activity' && <ActivityLog />}
       </div>
     </main>
   )
