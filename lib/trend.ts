@@ -3,15 +3,15 @@
 import { dayLabel } from '@/lib/time'
 
 export const AREAS = [
-  { key: 'overall', label: 'Overall', color: '#BF6B34' },
-  { key: 'food', label: 'Food', color: '#2E7D32' },
-  { key: 'service', label: 'Service', color: '#1565C0' },
-  { key: 'ambiance', label: 'Ambiance', color: '#8E24AA' },
-  { key: 'hostess', label: 'Hostess', color: '#00838F' },
-  { key: 'beverage', label: 'Beverage', color: '#AD1457' },
-  { key: 'menu', label: 'Menu', color: '#6D4C41' },
-  { key: 'cleanliness', label: 'Cleanliness', color: '#546E7A' },
-  { key: 'wifi', label: 'Wifi', color: '#7CB342' },
+  { key: 'overall', label: 'Overall' },
+  { key: 'food', label: 'Food' },
+  { key: 'service', label: 'Service' },
+  { key: 'ambiance', label: 'Ambiance' },
+  { key: 'hostess', label: 'Hostess' },
+  { key: 'beverage', label: 'Beverage' },
+  { key: 'menu', label: 'Menu' },
+  { key: 'cleanliness', label: 'Cleanliness' },
+  { key: 'wifi', label: 'Wifi' },
 ] as const
 
 export type AreaKey = (typeof AREAS)[number]['key']

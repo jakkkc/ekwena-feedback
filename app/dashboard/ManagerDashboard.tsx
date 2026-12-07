@@ -15,6 +15,7 @@ import { CompareTab } from './CompareTab'
 import { QuickDates, presetsFor } from './QuickDates'
 import { AREAS, autoGranularity, npsPoints, previousCounts, previousNps, previousOverall, ratingPoints, type AreaKey, type Granularity, type NpsDay, type RatedArea, type TrendDay } from '@/lib/trend'
 import { MIN_RATINGS_TO_RANK, RATED_AREAS } from '@/lib/areaStats'
+import { GOOD, LOW, MID, MAX_AREAS, OFF, PREVIOUS, seriesColor, toggleArea } from '@/lib/palette'
 import { DRIVER_MIN_PAIRS, driverSummary, type Drivers } from '@/lib/drivers'
 import { addDays, daysBetween, fmtDate, fmtDateTime, todayNairobi } from '@/lib/time'
 
@@ -800,7 +801,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             {
               text: `${BRANCH_NAMES[n.branch] || n.branch}${n.outlet ? ' · ' + (OUTLET_NAMES[n.outlet] || n.outlet) : ''}${n.groupName ? ' · ' + n.groupName : ''}  —  ${fmtDate(n.createdAt, {}, 'en-GB')}`,
               bold: true,
-              color: '#3E8B5C',
+              color: GOOD,
             },
             {
               text: `Food ${n.foodRating}★  Service ${n.serviceRating}★  Ambiance ${n.ambianceRating}★${n.npsScore != null ? '  ·  NPS ' + n.npsScore : ''}`,
@@ -862,7 +863,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
           addLine('No staff roster changes recorded in this period.', { italic: true, color: CAPTION })
         } else {
           changes.forEach((c: { name: string; roleGroup: string; action: string; createdAt: string }) => {
-            const color = c.action === 'added' ? '#3E8B5C' : '#B45309'
+            const color = c.action === 'added' ? GOOD : LOW
             addLine(`${fmtDate(c.createdAt, {}, 'en-GB')}  —  ${c.name} (${c.roleGroup}) was ${c.action}`, {
               size: 9,
               color,
@@ -1210,8 +1211,16 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
               <h2 className="font-heading text-lg text-brown mb-1">Spread of stars</h2>
               <p className="text-xs text-brown-light font-body mb-4">
-                How many ratings in each area were low (1-2, red), middling (3, grey) or good (4-5, green).
+                How many ratings in each area were low, middling or good.
               </p>
+              <div className="flex flex-wrap gap-4 mb-3 text-xs font-body text-brown">
+                {[[LOW, 'Low (1-2 stars)'], [MID, 'Middling (3)'], [GOOD, 'Good (4-5)']].map(([color, label]) => (
+                  <span key={label} className="flex items-center gap-1.5">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: color }} />
+                    {label}
+                  </span>
+                ))}
+              </div>
               <div className="flex flex-col gap-2">
                 {stats.starSpread.map((row) => {
                   const total = row.stars.reduce((a, b) => a + b, 0)
@@ -1229,9 +1238,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                         aria-label={`${row.label}: ${low} low, ${mid} middling, ${good} good, out of ${total}`}
                         title={row.stars.map((n, i) => `${i + 1} star: ${n}`).join(' · ')}
                       >
-                        <span style={{ width: `${pct(low)}%`, background: '#C0392B' }} />
-                        <span style={{ width: `${pct(mid)}%`, background: '#B8ADA5' }} />
-                        <span style={{ width: `${pct(good)}%`, background: '#2E7D32' }} />
+                        <span style={{ width: `${pct(low)}%`, background: LOW }} />
+                        <span style={{ width: `${pct(mid)}%`, background: MID }} />
+                        <span style={{ width: `${pct(good)}%`, background: GOOD }} />
                       </span>
                       <span className="w-28 shrink-0 text-right text-xs font-body text-brown-light">
                         {total ? `${Math.round(pct(low))}% low (${total})` : 'No ratings'}
@@ -1250,23 +1259,21 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-brown font-body mr-1">Compare branches and outlets on</span>
+              <span className="text-xs font-semibold text-brown font-body mr-1">Compare branches and outlets on (up to {MAX_AREAS})</span>
               {RATED_AREAS.map((a) => {
                 const on = compareAreas.includes(a.key)
                 return (
                   <button
                     key={a.key}
                     onClick={() =>
-                      setCompareAreas((cur) =>
-                        cur.includes(a.key) ? (cur.length > 1 ? cur.filter((k) => k !== a.key) : cur) : [...cur, a.key]
-                      )
+                      setCompareAreas((cur) => toggleArea(cur, a.key))
                     }
                     aria-pressed={on}
                     className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-body border transition ${
                       on ? 'bg-white border-brown/40 text-brown font-semibold' : 'bg-cream border-beige text-brown-light hover:border-orange'
                     }`}
                   >
-                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: on ? a.color : '#D9CDC2' }} />
+                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: on ? seriesColor(compareAreas, a.key) : OFF }} />
                     {a.label}
                   </button>
                 )
@@ -1284,7 +1291,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
                   <Legend wrapperStyle={{ fontFamily: 'var(--font-body)', fontSize: 12 }} />
                   {comparedAreas.map((a) => (
-                    <Bar key={a.key} dataKey={a.key} name={a.label} fill={a.color} radius={[6, 6, 0, 0]} />
+                    <Bar key={a.key} dataKey={a.key} name={a.label} fill={seriesColor(compareAreas, a.key)} radius={[6, 6, 0, 0]} />
                   ))}
                 </BarChart>
               </ResponsiveContainer>
@@ -1304,7 +1311,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                     <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
                     <Legend wrapperStyle={{ fontFamily: 'var(--font-body)', fontSize: 12 }} />
                     {comparedAreas.map((a) => (
-                      <Bar key={a.key} dataKey={a.key} name={a.label} fill={a.color} radius={[6, 6, 0, 0]} />
+                      <Bar key={a.key} dataKey={a.key} name={a.label} fill={seriesColor(compareAreas, a.key)} radius={[6, 6, 0, 0]} />
                     ))}
                   </BarChart>
                 </ResponsiveContainer>
@@ -1394,23 +1401,21 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-brown font-body mr-1">Show</span>
+                <span className="text-xs font-semibold text-brown font-body mr-1">Show (up to {MAX_AREAS})</span>
                 {AREAS.map((a) => {
                   const on = trendAreas.includes(a.key)
                   return (
                     <button
                       key={a.key}
                       onClick={() =>
-                        setTrendAreas((cur) =>
-                          cur.includes(a.key) ? (cur.length > 1 ? cur.filter((k) => k !== a.key) : cur) : [...cur, a.key]
-                        )
+                        setTrendAreas((cur) => toggleArea(cur, a.key))
                       }
                       aria-pressed={on}
                       className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-body border transition ${
                         on ? 'bg-white border-brown/40 text-brown font-semibold' : 'bg-cream border-beige text-brown-light hover:border-orange'
                       }`}
                     >
-                      <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: on ? a.color : '#D9CDC2' }} />
+                      <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: on ? seriesColor(trendAreas, a.key) : OFF }} />
                       {a.label}
                     </button>
                   )
@@ -1444,9 +1449,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                       type="monotone"
                       dataKey={a.key}
                       name={a.label}
-                      stroke={a.color}
+                      stroke={seriesColor(trendAreas, a.key)}
                       strokeWidth={a.key === 'overall' ? 3 : 2}
-                      dot={{ fill: a.color, r: 3 }}
+                      dot={{ fill: seriesColor(trendAreas, a.key), r: 3 }}
                       connectNulls
                     />
                   ))}
@@ -1455,7 +1460,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                       type="monotone"
                       dataKey="previous"
                       name="Previous period (overall)"
-                      stroke="#9E9087"
+                      stroke={PREVIOUS}
                       strokeWidth={2}
                       strokeDasharray="5 4"
                       dot={false}
@@ -1490,7 +1495,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                       type="monotone"
                       dataKey="previousCount"
                       name="Previous period"
-                      stroke="#9E9087"
+                      stroke={PREVIOUS}
                       strokeWidth={2}
                       strokeDasharray="5 4"
                       dot={false}
@@ -1531,7 +1536,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                       type="monotone"
                       dataKey="previous"
                       name="Previous period"
-                      stroke="#9E9087"
+                      stroke={PREVIOUS}
                       strokeWidth={2}
                       strokeDasharray="5 4"
                       dot={false}
@@ -1567,9 +1572,10 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                           <span className="w-12 shrink-0 text-right text-sm font-body font-semibold text-brown">{d.avg}★</span>
                           <span className="w-28 shrink-0">
                             <span
-                              className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-body font-semibold ${
-                                d.tag === 'fix' ? 'bg-red-100 text-red-800' : d.tag === 'strength' ? 'bg-green-100 text-green-800' : 'bg-beige-light text-brown-light'
-                              }`}
+                              className="inline-block rounded-full px-2.5 py-0.5 text-xs font-body font-semibold"
+                              style={
+                                d.tag === 'fix' ? { background: LOW, color: '#FFFDF9' } : d.tag === 'strength' ? { background: GOOD, color: '#FFFDF9' } : { background: MID, color: '#3E2723' }
+                              }
                             >
                               {d.tag === 'fix' ? 'Fix first' : d.tag === 'strength' ? 'Strength' : 'Lower priority'}
                             </span>
@@ -1667,9 +1673,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                             startAngle={90}
                             endAngle={-270}
                           >
-                            <Cell fill="#BF6B34" />
-                            <Cell fill="#D68A52" />
-                            <Cell fill="#3E2723" />
+                            <Cell fill={GOOD} />
+                            <Cell fill={MID} />
+                            <Cell fill={LOW} />
                           </Pie>
                         </PieChart>
                       </ResponsiveContainer>
@@ -1681,21 +1687,21 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                     <div className="flex flex-col gap-2 flex-1 w-full">
                       <div className="flex justify-between text-sm font-body">
                         <span className="text-brown flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: '#BF6B34' }} />
+                          <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: GOOD }} />
                           Promoters (9–10)
                         </span>
                         <span className="text-brown-light">{stats.nps.promoters}</span>
                       </div>
                       <div className="flex justify-between text-sm font-body">
                         <span className="text-brown flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: '#D68A52' }} />
+                          <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: MID }} />
                           Passives (7–8)
                         </span>
                         <span className="text-brown-light">{stats.nps.passives}</span>
                       </div>
                       <div className="flex justify-between text-sm font-body">
                         <span className="text-brown flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: '#3E2723' }} />
+                          <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: LOW }} />
                           Detractors (0–6)
                         </span>
                         <span className="text-brown-light">{stats.nps.detractors}</span>
