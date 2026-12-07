@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/readJson'
 import { NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const body = await req.json().catch(() => ({}))
+  const body = await readJson(req)
   const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ').slice(0, 100) : ''
   const role = body.role
   const branch = body.branch

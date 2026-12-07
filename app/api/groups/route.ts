@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/readJson'
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
   const session = await requireManager()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const body = await req.json().catch(() => ({}))
+  const body = await readJson(req)
   const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ').slice(0, 100) : ''
   if (!name) return NextResponse.json({ error: 'Please enter a group name' }, { status: 400 })
   const branch = body.branch

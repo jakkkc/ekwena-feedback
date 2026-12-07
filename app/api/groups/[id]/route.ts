@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/readJson'
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
@@ -15,7 +16,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { id } = await params
 
-  const body = await req.json().catch(() => ({}))
+  const body = await readJson(req)
   if (typeof body.active !== 'boolean') {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
   }

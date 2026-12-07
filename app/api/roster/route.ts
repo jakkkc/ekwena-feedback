@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/readJson'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const body = await req.json().catch(() => ({}))
+  const body = await readJson(req)
   const cleaned = cleanRosterName(body.name)
   if ('error' in cleaned) return NextResponse.json({ error: cleaned.error }, { status: 400 })
   const roleGroup = body.roleGroup

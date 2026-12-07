@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/readJson'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
@@ -44,7 +45,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   const { id } = await params
-  const body = await req.json().catch(() => ({}))
+  const body = await readJson(req)
   const supabase = createServiceClient()
 
   const { data: existing } = await supabase.from('roster').select('name, role_group').eq('id', id).maybeSingle()

@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/readJson'
 import { NextRequest, NextResponse } from 'next/server'
 import { createHash } from 'crypto'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -35,10 +36,8 @@ function clientHash(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  let body: Record<string, unknown>
-  try {
-    body = await req.json()
-  } catch {
+  const body = await readJson(req)
+  if (Object.keys(body).length === 0) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
   }
 

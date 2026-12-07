@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/readJson'
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
@@ -24,7 +25,7 @@ export async function POST(
   const { id } = await params
   if (!validId(id)) return NextResponse.json({ error: 'Invalid feedback' }, { status: 400 })
 
-  const body = await req.json().catch(() => ({}))
+  const body = await readJson(req)
   const note = typeof body.note === 'string' ? body.note.trim().slice(0, 1000) : ''
   if (!note) {
     return NextResponse.json({ error: 'Please add a note about what was done' }, { status: 400 })

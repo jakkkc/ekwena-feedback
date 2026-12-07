@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/readJson'
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
@@ -55,7 +56,7 @@ export async function PUT(req: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const body = await req.json().catch(() => ({}))
+  const body = await readJson(req)
   const { values, error } = clean(body)
   if (error) return NextResponse.json({ error }, { status: 400 })
 
