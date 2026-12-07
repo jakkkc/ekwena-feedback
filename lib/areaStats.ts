@@ -1,7 +1,7 @@
 // Per-area numbers for the dashboard's comparison and spread charts, and the leaderboard order.
 import { AREAS, type RatedArea } from '@/lib/trend'
 
-const FIELDS = {
+export const FIELDS = {
   food: 'food_rating',
   service: 'service_rating',
   ambiance: 'ambiance_rating',

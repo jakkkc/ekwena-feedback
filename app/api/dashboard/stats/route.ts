@@ -1,4 +1,5 @@
 import { areaAverages, rankStaff, starSpread } from '@/lib/areaStats'
+import { computeDrivers } from '@/lib/drivers'
 import { contactKey } from '@/lib/contact'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -486,6 +487,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     starSpread: starSpread(filtered),
+    npsDrivers: computeDrivers(filtered),
     byWeekday,
     byHour,
     comparisonLines,

@@ -15,6 +15,7 @@ import { CompareTab } from './CompareTab'
 import { QuickDates, presetsFor } from './QuickDates'
 import { AREAS, autoGranularity, npsPoints, previousCounts, previousNps, previousOverall, ratingPoints, type AreaKey, type Granularity, type NpsDay, type RatedArea, type TrendDay } from '@/lib/trend'
 import { MIN_RATINGS_TO_RANK, RATED_AREAS } from '@/lib/areaStats'
+import { DRIVER_MIN_PAIRS, driverSummary, type Drivers } from '@/lib/drivers'
 import { addDays, daysBetween, fmtDate, fmtDateTime, todayNairobi } from '@/lib/time'
 
 const BRANCH_NAMES: Record<string, string> = {
@@ -55,6 +56,7 @@ type Stats = {
   branchComparison: ({ branch: string; count: number } & Record<RatedArea, number | null>)[]
   outletComparison: ({ outlet: string; count: number } & Record<RatedArea, number | null>)[]
   starSpread: { key: RatedArea; label: string; stars: number[] }[]
+  npsDrivers: Drivers
   trend: TrendDay[]
   byWeekday: { label: string; count: number; avgOverall: number | null }[]
   byHour: { hour: number; count: number; avgOverall: number | null }[]
@@ -166,6 +168,11 @@ function downloadCSV(rows: Stats['guestList']) {
   URL.revokeObjectURL(url)
 }
 
+// Only areas the Feedback page can filter by are links.
+const AREA_FILTERS: Partial<Record<RatedArea, string>> = {
+  hostess: 'hostess', beverage: 'beverage', menu: 'menu', wifi: 'wifi', ambiance: 'ambiance', cleanliness: 'ambiance',
+}
+
 export function ManagerDashboard({ managerName }: { managerName: string }) {
   const [branchFilter, setBranchFilter] = useState<'all' | 'cottages' | 'tuuti'>('all')
   const [outletFilter, setOutletFilter] = useState('all')
@@ -230,6 +237,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   const feedbackVolumeRef = useRef<HTMLDivElement>(null)
   const npsBreakdownRef = useRef<HTMLDivElement>(null)
   const npsTrendRef = useRef<HTMLDivElement>(null)
+  const driversRef = useRef<HTMLDivElement>(null)
   const howHeardRef = useRef<HTMLDivElement>(null)
 
   const loadStats = useCallback(async () => {
@@ -717,6 +725,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
       await addChart(feedbackVolumeRef, `Feedback Volume — number of submissions received per ${perWord}.`)
       addNpsBreakdownVisual()
       await addChart(npsTrendRef, 'NPS Trend — Net Promoter Score over time.')
+      await addChart(driversRef, 'What Drives NPS — which areas move most closely with the recommend score.')
       await addChart(howHeardRef, 'How guests report hearing about Ekwena.')
 
       // === STAFF LEADERBOARD ===
@@ -1210,8 +1219,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   const mid = row.stars[2]
                   const good = row.stars[3] + row.stars[4]
                   const pct = (n: number) => (total ? (n / total) * 100 : 0)
-                  // Only areas the Feedback page can filter by are links.
-                  const cat = ({ hostess: 'hostess', beverage: 'beverage', menu: 'menu', wifi: 'wifi', ambiance: 'ambiance', cleanliness: 'ambiance' } as Partial<Record<RatedArea, string>>)[row.key]
+                  const cat = AREA_FILTERS[row.key]
                   const content = (
                     <>
                       <span className="w-24 shrink-0 text-xs font-body text-brown">{row.label}</span>
@@ -1532,6 +1540,57 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   )}
                 </LineChart>
               </ResponsiveContainer>
+            </div>
+
+            <div ref={driversRef} className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
+              <h2 className="font-heading text-lg text-brown mb-1 flex items-center gap-2">
+                <ThumbsUp size={18} /> What Drives NPS
+              </h2>
+              {!stats.npsDrivers.drivers ? (
+                <p className="text-brown-light text-sm font-body">
+                  Needs at least {DRIVER_MIN_PAIRS} responses with both ratings and a recommend score in this period
+                  {stats.npsDrivers.paired < DRIVER_MIN_PAIRS && ` (${DRIVER_MIN_PAIRS - stats.npsDrivers.paired} more to go)`}. Try a longer date range.
+                </p>
+              ) : (
+                <>
+                  <p className="text-sm text-brown-light font-body mb-3">{driverSummary(stats.npsDrivers.drivers)}</p>
+                  <div className="flex flex-col divide-y divide-beige">
+                    {stats.npsDrivers.drivers.map((d) => {
+                      const maxR = Math.max(...stats.npsDrivers.drivers!.map((x) => x.r), 0.01)
+                      const cat = AREA_FILTERS[d.key]
+                      const content = (
+                        <>
+                          <span className="w-24 shrink-0 text-sm font-body text-brown">{d.label}</span>
+                          <span className="flex-1 h-3 rounded-full bg-beige-light overflow-hidden" title={`Link with recommending: ${d.r.toFixed(2)}`}>
+                            <span className="block h-full bg-orange" style={{ width: `${Math.max(0, (d.r / maxR) * 100)}%` }} />
+                          </span>
+                          <span className="w-12 shrink-0 text-right text-sm font-body font-semibold text-brown">{d.avg}★</span>
+                          <span className="w-28 shrink-0">
+                            <span
+                              className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-body font-semibold ${
+                                d.tag === 'fix' ? 'bg-red-100 text-red-800' : d.tag === 'strength' ? 'bg-green-100 text-green-800' : 'bg-beige-light text-brown-light'
+                              }`}
+                            >
+                              {d.tag === 'fix' ? 'Fix first' : d.tag === 'strength' ? 'Strength' : 'Lower priority'}
+                            </span>
+                          </span>
+                        </>
+                      )
+                      return cat ? (
+                        <a key={d.key} href={feedbackLink({ cat })} className="flex items-center gap-3 py-2.5 hover:bg-beige-light transition">
+                          {content}
+                        </a>
+                      ) : (
+                        <div key={d.key} className="flex items-center gap-3 py-2.5">{content}</div>
+                      )
+                    })}
+                  </div>
+                  <p className="text-xs text-brown-light font-body mt-3">
+                    Longer bar = guests&apos; rating for that area moves more closely with whether they&apos;d recommend you
+                    (based on {stats.npsDrivers.paired} responses). It shows a link, not proof of cause.
+                  </p>
+                </>
+              )}
             </div>
 
             <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
