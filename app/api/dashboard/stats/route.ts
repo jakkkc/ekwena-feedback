@@ -42,6 +42,19 @@ function average(nums: number[]) {
   return Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10
 }
 
+// [sum, how many] of the ratings that were given.
+function totals(values: (number | null | undefined)[]): [number, number] {
+  let sum = 0
+  let n = 0
+  for (const v of values) {
+    if (typeof v === 'number') {
+      sum += v
+      n++
+    }
+  }
+  return [sum, n]
+}
+
 function overallOf(f: FeedbackRow) {
   return (f.food_rating + f.service_rating + f.ambiance_rating) / 3
 }
@@ -165,7 +178,18 @@ export async function GET(req: NextRequest) {
   // defaults to today (or 14 days back) so the trend always matches the chosen dates.
   const trendDates: string[] = []
   const trendEnd = endDate || todayNairobi()
-  const trendStart = startDate || addDays(trendEnd, -13)
+  // With no start date the chart covers everything on record (at most a year back, and never
+  // less than 14 days), so "All time" is not cut down to the last two weeks.
+  let earliest = addDays(trendEnd, -13)
+  if (!startDate) {
+    for (const f of filtered) {
+      const d = dayOf(f.created_at)
+      if (d < earliest) earliest = d
+    }
+    const limit = addDays(trendEnd, -365)
+    if (earliest < limit) earliest = limit
+  }
+  const trendStart = startDate || earliest
   for (let day = trendStart, guard = 0; day <= trendEnd && guard < 366; day = addDays(day, 1), guard++) {
     trendDates.push(day)
   }
@@ -176,6 +200,18 @@ export async function GET(req: NextRequest) {
       date: day,
       avgOverall: rows.length ? average(rows.map(overallOf)) : null,
       count: rows.length,
+      // Sums and counts, so the screen can roll days up into weeks or months correctly.
+      overallSum: rows.reduce((a, f) => a + overallOf(f), 0),
+      areas: {
+        food: totals(rows.map((f) => f.food_rating)),
+        service: totals(rows.map((f) => f.service_rating)),
+        ambiance: totals(rows.map((f) => f.ambiance_rating)),
+        hostess: totals(rows.map((f) => f.hostess_rating)),
+        beverage: totals(rows.map((f) => f.wait_time_rating)),
+        menu: totals(rows.map((f) => f.value_rating)),
+        cleanliness: totals(rows.map((f) => f.cleanliness_rating)),
+        wifi: totals(rows.map((f) => f.wifi_rating)),
+      },
     }
   })
 
@@ -216,10 +252,10 @@ export async function GET(req: NextRequest) {
   // --- NPS trend over the same day range as the rating trend ---
   const npsTrend = trendDates.map((day) => {
     const rows = filtered.filter((f) => dayByRow.get(f.id) === day && f.nps_score != null)
-    if (rows.length === 0) return { date: day, score: null, responses: 0 }
+    if (rows.length === 0) return { date: day, score: null, responses: 0, promoters: 0, detractors: 0 }
     const p = rows.filter((f) => (f.nps_score as number) >= 9).length
     const d = rows.filter((f) => (f.nps_score as number) <= 6).length
-    return { date: day, score: Math.round(((p - d) / rows.length) * 100), responses: rows.length }
+    return { date: day, score: Math.round(((p - d) / rows.length) * 100), responses: rows.length, promoters: p, detractors: d }
   })
 
   // --- Best Feedback: every rating given (required + any optional) is 4 or 5 ---

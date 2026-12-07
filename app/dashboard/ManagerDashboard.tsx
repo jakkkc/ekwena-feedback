@@ -13,7 +13,8 @@ import { ResolveButton, ResolvedList, type ResolvedItem } from './ResolveControl
 import { Tabs } from './Tabs'
 import { CompareTab } from './CompareTab'
 import { QuickDates, presetsFor } from './QuickDates'
-import { addDays, daysBetween, dayLabel, fmtDate, fmtDateTime, todayNairobi } from '@/lib/time'
+import { AREAS, autoGranularity, npsPoints, previousOverall, ratingPoints, type AreaKey, type Granularity, type NpsDay, type TrendDay } from '@/lib/trend'
+import { addDays, daysBetween, fmtDate, fmtDateTime, todayNairobi } from '@/lib/time'
 
 const BRANCH_NAMES: Record<string, string> = {
   cottages: 'Cottages',
@@ -52,13 +53,13 @@ type Stats = {
   lowestCategory: { label: string; value: number } | null
   branchComparison: { branch: string; avgFood: number; avgService: number; avgAmbiance: number; count: number }[]
   outletComparison: { outlet: string; avgFood: number; avgService: number; avgAmbiance: number; count: number }[]
-  trend: { date: string; avgOverall: number | null; count: number }[]
+  trend: TrendDay[]
   recentComments: {
     id: string; branch: string; outlet: string | null; guestName: string | null; comment: string
     foodRating: number; serviceRating: number; ambianceRating: number; servedBy: string | null; createdAt: string
   }[]
   csat: { percent: number | null; satisfiedCount: number; totalRatings: number }
-  npsTrend: { date: string; score: number | null; responses: number }[]
+  npsTrend: NpsDay[]
   nps: { score: number | null; promoters: number; passives: number; detractors: number; responses: number }
   howHeard: { label: string; count: number }[]
   comparisonLines: {
@@ -169,6 +170,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   const [restored, setRestored] = useState(false)
   const [printAll, setPrintAll] = useState(false)
   const [prevStats, setPrevStats] = useState<Stats | null>(null)
+  const [trendGran, setTrendGran] = useState<'auto' | Granularity>('auto')
+  const [trendAreas, setTrendAreas] = useState<AreaKey[]>(['overall'])
+  const [showPrevLine, setShowPrevLine] = useState(true)
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [stats, setStats] = useState<Stats | null>(null)
@@ -703,8 +707,8 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
 
       await addChart(branchComparisonRef, 'Branch Comparison — average Food Quality, Service, and Ambiance side by side.')
       await addChart(outletComparisonRef, 'Outlet Comparison — the same three core ratings, broken out by outlet.')
-      await addChart(ratingTrendRef, 'Rating Trend — average overall rating per day across the selected period.')
-      await addChart(feedbackVolumeRef, 'Feedback Volume — number of submissions received per day.')
+      await addChart(ratingTrendRef, `Rating Trend — average rating per ${perWord} across the selected period.`)
+      await addChart(feedbackVolumeRef, `Feedback Volume — number of submissions received per ${perWord}.`)
       addNpsBreakdownVisual()
       await addChart(npsTrendRef, 'NPS Trend — Net Promoter Score over time.')
       await addChart(howHeardRef, 'How guests report hearing about Ekwena.')
@@ -895,15 +899,16 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
       setPrintAll(false)
     }
   }
-  const trendFormatted = stats?.trend.map((t) => ({
-    ...t,
-    label: dayLabel(t.date),
-  }))
-
-  const npsTrendFormatted = stats?.npsTrend.map((t) => ({
-    ...t,
-    label: dayLabel(t.date),
-  }))
+  // Day, week or month points. "Auto" picks what stays readable for the length of the range.
+  const trendDays = stats?.trend.length ?? 0
+  const granularity: Granularity = trendGran === 'auto' ? autoGranularity(trendDays) : trendGran
+  const trendFormatted = stats ? ratingPoints(stats.trend, granularity) : []
+  const prevOverall = prevStats && stats ? previousOverall(prevStats.trend, granularity) : null
+  const trendWithPrev = trendFormatted.map((p, i) => ({ ...p, previous: prevOverall ? prevOverall[i] ?? null : null }))
+  const hasPrevLine = !!prevOverall && prevOverall.some((v) => v != null)
+  const npsTrendFormatted = stats ? npsPoints(stats.npsTrend, granularity) : []
+  const perWord = granularity === 'day' ? 'day' : granularity
+  const shownAreas = AREAS.filter((a) => trendAreas.includes(a.key))
 
   const branchComparisonFormatted = stats?.branchComparison.map((b) => ({
     ...b,
@@ -1257,35 +1262,103 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
 
             {(tab === 'trends' || printAll) && (
               <>
+            <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-brown font-body mr-1">Group by</span>
+                {([['auto', 'Auto'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month']] as const).map(([k, label]) => (
+                  <button
+                    key={k}
+                    onClick={() => setTrendGran(k)}
+                    className={`rounded-full px-3 py-1 text-xs font-body border transition ${
+                      trendGran === k ? 'bg-orange text-cream border-orange' : 'bg-cream text-brown border-beige hover:border-orange'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <span className="text-xs text-brown-light font-body">
+                  Showing one point per {perWord}{trendGran === 'auto' ? ' (picked for you)' : ''}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-brown font-body mr-1">Show</span>
+                {AREAS.map((a) => {
+                  const on = trendAreas.includes(a.key)
+                  return (
+                    <button
+                      key={a.key}
+                      onClick={() =>
+                        setTrendAreas((cur) =>
+                          cur.includes(a.key) ? (cur.length > 1 ? cur.filter((k) => k !== a.key) : cur) : [...cur, a.key]
+                        )
+                      }
+                      aria-pressed={on}
+                      className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-body border transition ${
+                        on ? 'bg-white border-brown/40 text-brown font-semibold' : 'bg-cream border-beige text-brown-light hover:border-orange'
+                      }`}
+                    >
+                      <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: on ? a.color : '#D9CDC2' }} />
+                      {a.label}
+                    </button>
+                  )
+                })}
+              </div>
+              {hasPrevLine && (
+                <label className="flex items-center gap-2 text-xs text-brown-light font-body cursor-pointer">
+                  <input type="checkbox" checked={showPrevLine} onChange={(e) => setShowPrevLine(e.target.checked)} />
+                  Show the previous period (dashed line, overall rating)
+                </label>
+              )}
+              {granularity === 'month' && prevStats && (
+                <p className="text-xs text-brown-light font-body">The previous-period line is not drawn for months, because months do not line up.</p>
+              )}
+            </div>
+
             <div ref={ratingTrendRef} className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
               <h2 className="font-heading text-lg text-brown mb-4 flex items-center gap-2">
                 <TrendingUp size={18} /> Rating Trend
               </h2>
-              <ResponsiveContainer width="100%" height={220}>
-                <LineChart data={trendFormatted}>
+              <ResponsiveContainer width="100%" height={260}>
+                <LineChart data={trendWithPrev}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
                   <XAxis dataKey="label" stroke="#5D4037" fontSize={11} />
                   <YAxis domain={[0, 5]} stroke="#5D4037" fontSize={12} />
                   <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
-                  <Line
-                    type="monotone"
-                    dataKey="avgOverall"
-                    name="Avg Rating"
-                    stroke="#BF6B34"
-                    strokeWidth={3}
-                    dot={{ fill: '#BF6B34', r: 3 }}
-                    connectNulls
-                  />
+                  {shownAreas.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} />}
+                  {shownAreas.map((a) => (
+                    <Line
+                      key={a.key}
+                      type="monotone"
+                      dataKey={a.key}
+                      name={a.label}
+                      stroke={a.color}
+                      strokeWidth={a.key === 'overall' ? 3 : 2}
+                      dot={{ fill: a.color, r: 3 }}
+                      connectNulls
+                    />
+                  ))}
+                  {hasPrevLine && showPrevLine && (
+                    <Line
+                      type="monotone"
+                      dataKey="previous"
+                      name="Previous period (overall)"
+                      stroke="#9E9087"
+                      strokeWidth={2}
+                      strokeDasharray="5 4"
+                      dot={false}
+                      connectNulls
+                    />
+                  )}
                 </LineChart>
               </ResponsiveContainer>
             </div>
 
             <div ref={feedbackVolumeRef} className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
               <h2 className="font-heading text-lg text-brown mb-4 flex items-center gap-2">
-                <Activity size={18} /> Feedback Volume
+                <Activity size={18} /> Feedback Volume <span className="text-xs font-body text-brown-light">per {perWord}</span>
               </h2>
               <ResponsiveContainer width="100%" height={200}>
-                <BarChart data={trendFormatted}>
+                <BarChart data={trendWithPrev}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
                   <XAxis dataKey="label" stroke="#5D4037" fontSize={11} />
                   <YAxis allowDecimals={false} stroke="#5D4037" fontSize={12} />
