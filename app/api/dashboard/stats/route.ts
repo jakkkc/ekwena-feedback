@@ -257,7 +257,7 @@ export async function GET(req: NextRequest) {
   })
 
   // --- Best Feedback: every rating given (required + any optional) is 4 or 5 ---
-  const bestFeedback = filtered
+  const bestRows = filtered
     .filter((f) => {
       const ratings = [f.food_rating, f.service_rating, f.ambiance_rating]
       if (f.hostess_rating != null) ratings.push(f.hostess_rating)
@@ -266,6 +266,7 @@ export async function GET(req: NextRequest) {
       if (f.wait_time_rating != null) ratings.push(f.wait_time_rating)
       return ratings.every((r) => r >= 4)
     })
+  const bestFeedback = bestRows
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
     .slice(0, BEST_LIMIT)
     .map((f) => ({
@@ -491,6 +492,7 @@ export async function GET(req: NextRequest) {
     byHour,
     comparisonLines,
     bestFeedback,
+    bestFeedbackCount: bestRows.length,
     resolvedAttention,
     groupSummary,
     groupOptions,

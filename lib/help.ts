@@ -204,7 +204,7 @@ export const HELP = {
     from: 'All feedback, narrowed by the choices on this tab only. The filters at the top do not apply.',
     how:
       'Overall average is all star ratings except Wifi pooled together. NPS and CSAT work as on the headline cards. Needs attention counts open flagged responses. ' +
-      'The winning side is highlighted, and the difference is A minus B. In the table, "Value" means Menu Variety and "Wait time" means Beverage Quality.',
+      'The winning side is highlighted, and the difference is A minus B.',
     careful:
       `Treat a side with under ${LOW_SAMPLE} responses with care. This overall average uses seven areas, so it differs from Overall Avg on the Overview.`,
     scope: 'none',

@@ -17,6 +17,7 @@ import { AREAS, autoGranularity, npsPoints, previousCounts, previousNps, previou
 import { MIN_FOR_AVERAGE, MIN_RATINGS_TO_RANK, RATED_AREAS } from '@/lib/areaStats'
 import { HELP, HELP_LINES, type HelpEntry } from '@/lib/help'
 import { SectionTitle } from './SectionTitle'
+import { pdfSafe } from '@/lib/pdfText'
 import { GOOD, LOW, MID, MAX_AREAS, OFF, PREVIOUS, seriesColor, toggleArea } from '@/lib/palette'
 import { DRIVER_MIN_PAIRS, driverSummary, type Drivers } from '@/lib/drivers'
 import { addDays, daysBetween, fmtDate, fmtDateTime, todayNairobi } from '@/lib/time'
@@ -106,6 +107,7 @@ type Stats = {
   groupSummary: { name: string; responses: number; avgOverall: number; nps: number | null }[]
   groupOptions: string[]
   needsAttentionCount: number
+  bestFeedbackCount: number
 }
 
 
@@ -401,7 +403,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
       function addLine(text: string, opts?: { bold?: boolean; italic?: boolean; size?: number; color?: string }) {
         doc.setFont('helvetica', opts?.italic ? 'italic' : opts?.bold ? 'bold' : 'normal')
         doc.setFontSize(opts?.size || 10)
-        const lines = doc.splitTextToSize(text, contentWidth)
+        const lines = doc.splitTextToSize(pdfSafe(text), contentWidth)
         const height = lines.length * (opts?.size ? opts.size * 1.35 : 14)
         ensureSpace(height)
         doc.setTextColor(opts?.color || BROWN_LIGHT)
@@ -511,7 +513,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
       function addEntryCard(blocks: { text: string; bold?: boolean; italic?: boolean; size?: number; color?: string }[]) {
         const size = 9
         doc.setFontSize(size)
-        const wrapped = blocks.map((b) => doc.splitTextToSize(b.text, contentWidth - 20))
+        const wrapped = blocks.map((b) => doc.splitTextToSize(pdfSafe(b.text), contentWidth - 20))
         const totalLines = wrapped.reduce((sum, l) => sum + l.length, 0)
         const cardHeight = totalLines * 12 + 16
         ensureSpace(cardHeight + 8)
@@ -567,7 +569,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
         outletFilter === 'all' ? 'All Outlets' : OUTLET_NAMES[outletFilter]
       }`
       const dateLine =
-        startDate || endDate ? `${startDate || 'Start'} → ${endDate || 'Now'}` : 'All-time (no date filter)'
+        startDate || endDate ? `${startDate || 'Start'} to ${endDate || 'Now'}` : 'All-time (no date filter)'
 
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(12)
@@ -744,7 +746,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
         autoTable(doc, {
           startY: y,
           head: [['Rank', 'Staff', 'Avg Rating', 'Food', 'Service', 'Ambiance', 'Reviews']],
-          body: stats.staffLeaderboard.map((s, i) => [s.ranked ? `#${i + 1}` : '—', s.name, `${s.avgOverall}★`, s.avgFood, s.avgService, s.avgAmbiance, s.count]),
+          body: stats.staffLeaderboard.map((s, i) => [s.ranked ? `#${i + 1}` : '—', pdfSafe(s.name), `${s.avgOverall}/5`, s.avgFood, s.avgService, s.avgAmbiance, s.count]),
           margin: { left: margin, right: margin },
           theme: 'striped',
           styles: { font: 'helvetica', fontSize: 9, textColor: BROWN, cellPadding: 6 },
@@ -765,7 +767,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
         autoTable(doc, {
           startY: y,
           head: [['Staff', 'Submissions Collected']],
-          body: stats.collectionVolume.map((c) => [c.name, c.count]),
+          body: stats.collectionVolume.map((c) => [pdfSafe(c.name), c.count]),
           margin: { left: margin, right: margin },
           theme: 'striped',
           styles: { font: 'helvetica', fontSize: 9, textColor: BROWN, cellPadding: 6 },
@@ -785,7 +787,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
         autoTable(doc, {
           startY: y,
           head: [['Group', 'Responses', 'Avg Rating', 'NPS']],
-          body: stats.groupSummary.map((g) => [g.name, g.responses, `${g.avgOverall}★`, g.nps ?? '-']),
+          body: stats.groupSummary.map((g) => [pdfSafe(g.name), g.responses, `${g.avgOverall}/5`, g.nps ?? '-']),
           margin: { left: margin, right: margin },
           theme: 'striped',
           styles: { font: 'helvetica', fontSize: 9, textColor: BROWN, cellPadding: 6 },
@@ -799,7 +801,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
       // === BEST FEEDBACK ===
       doc.addPage()
       y = margin
-      addSectionHeader(`Best Feedback (${stats.bestFeedback.length} standout reviews)`)
+      addSectionHeader(`Best Feedback (${stats.bestFeedbackCount} standout reviews)`)
       if (stats.bestFeedback.length === 0) {
         addLine('No standout 4-5 star reviews yet.', { italic: true, color: CAPTION })
       } else {
@@ -811,14 +813,14 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               color: GOOD,
             },
             {
-              text: `Food ${n.foodRating}★  Service ${n.serviceRating}★  Ambiance ${n.ambianceRating}★${n.npsScore != null ? '  ·  NPS ' + n.npsScore : ''}`,
+              text: `Food ${n.foodRating}/5  Service ${n.serviceRating}/5  Ambiance ${n.ambianceRating}/5${n.npsScore != null ? '  ·  NPS ' + n.npsScore : ''}`,
             },
           ]
           if (n.comment) blocks.push({ text: `“${n.comment}”`, italic: true, color: BROWN })
           addEntryCard(blocks)
         })
-        if (stats.bestFeedback.length > 15) {
-          addLine(`...and ${stats.bestFeedback.length - 15} more. See the live dashboard for the full list.`, {
+        if (stats.bestFeedbackCount > 15) {
+          addLine(`...and ${stats.bestFeedbackCount - 15} more. See the live dashboard for the full list.`, {
             size: 8.5,
             italic: true,
             color: CAPTION,
@@ -829,7 +831,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
       // === NEEDS ATTENTION ===
       doc.addPage()
       y = margin
-      addSectionHeader(`Needs Attention (${stats.needsAttention.length} flagged)`)
+      addSectionHeader(`Needs Attention (${stats.needsAttentionCount} open)`)
       if (stats.needsAttention.length === 0) {
         addLine('Nothing flagged in this period — great work!', { italic: true, color: CAPTION })
       } else {
@@ -841,14 +843,14 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               color: ORANGE,
             },
             {
-              text: `Food ${n.foodRating}★  Service ${n.serviceRating}★  Ambiance ${n.ambianceRating}★${n.npsScore != null ? '  ·  NPS ' + n.npsScore : ''}`,
+              text: `Food ${n.foodRating}/5  Service ${n.serviceRating}/5  Ambiance ${n.ambianceRating}/5${n.npsScore != null ? '  ·  NPS ' + n.npsScore : ''}`,
             },
           ]
           if (n.comment) blocks.push({ text: `“${n.comment}”`, italic: true, color: BROWN })
           addEntryCard(blocks)
         })
-        if (stats.needsAttention.length > 15) {
-          addLine(`...and ${stats.needsAttention.length - 15} more. See the live dashboard for the full list.`, {
+        if (stats.needsAttentionCount > 15) {
+          addLine(`...and ${stats.needsAttentionCount - 15} more. See the live dashboard for the full list.`, {
             size: 8.5,
             italic: true,
             color: CAPTION,
@@ -897,7 +899,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             },
             { text: `“${c.comment}”`, italic: true, color: BROWN },
             {
-              text: `Food ${c.foodRating}★  Service ${c.serviceRating}★  Ambiance ${c.ambianceRating}★${c.servedBy ? '  ·  Served by ' + c.servedBy : ''}`,
+              text: `Food ${c.foodRating}/5  Service ${c.serviceRating}/5  Ambiance ${c.ambianceRating}/5${c.servedBy ? '  ·  Served by ' + c.servedBy : ''}`,
               size: 8,
               color: CAPTION,
             },

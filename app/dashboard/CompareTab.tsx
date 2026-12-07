@@ -11,6 +11,7 @@ import { isFlagged, type AttentionRules } from '@/lib/attention'
 import { useAttentionRules } from './useAttentionRules'
 import { SectionTitle } from './SectionTitle'
 import { LOW_SAMPLE } from '@/lib/areaStats'
+import { pdfSafe } from '@/lib/pdfText'
 import { addDays, endOfDay, firstOfMonth, fmtDateTime, hourOf, lastOfPreviousMonth, startOfDay, todayNairobi, weekdayOf } from '@/lib/time'
 
 type Row = {
@@ -58,8 +59,8 @@ const CATS: { key: string; label: string; get: (r: Row) => number | null }[] = [
   { key: 'ambiance', label: 'Ambiance', get: (r) => r.ambiance_rating },
   { key: 'hostess', label: 'Hostess', get: (r) => r.hostess_rating },
   { key: 'cleanliness', label: 'Cleanliness', get: (r) => r.cleanliness_rating },
-  { key: 'value', label: 'Value', get: (r) => r.value_rating },
-  { key: 'wait', label: 'Wait time', get: (r) => r.wait_time_rating },
+  { key: 'value', label: 'Menu Variety', get: (r) => r.value_rating },
+  { key: 'wait', label: 'Beverage', get: (r) => r.wait_time_rating },
   { key: 'wifi', label: 'Wifi', get: (r) => r.wifi_rating },
 ]
 
@@ -309,13 +310,13 @@ export function CompareTab() {
       doc.text(`Comparing: ${modeLabel}`, 14, y)
       y += 5
       doc.setTextColor(191, 107, 52)
-      doc.text(`A: ${labelA}  (${ma.n} responses)`, 14, y)
+      doc.text(`A: ${pdfSafe(labelA)}  (${ma.n} responses)`, 14, y)
       y += 5
       doc.setTextColor(grey[0], grey[1], grey[2])
-      doc.text(`B: ${labelB}  (${mb.n} responses)`, 14, y)
+      doc.text(`B: ${pdfSafe(labelB)}  (${mb.n} responses)`, 14, y)
       y += 5
       if (sharedText) {
-        doc.text(`Filters: ${sharedText}`, 14, y)
+        doc.text(`Filters: ${pdfSafe(sharedText)}`, 14, y)
         y += 5
       }
       doc.setFontSize(8)
