@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { newSubmissionId } from '@/lib/offlineQueue'
 import { usesGroupName, MAX_RESPONSES_PER_BILL } from '@/lib/venues'
 import { Logo } from '@/components/Logo'
 import { StarRating } from '@/components/StarRating'
@@ -67,6 +68,8 @@ export function PublicFeedbackForm({
 
   // Honeypot: hidden from real guests, bots tend to fill it in.
   const [website, setWebsite] = useState('')
+  // One id per form fill, so a resend after a lost reply is not saved twice.
+  const [submissionId] = useState(() => newSubmissionId())
 
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -155,6 +158,7 @@ export function PublicFeedbackForm({
           branch,
           outlet,
           website,
+          submission_id: submissionId,
           bill_number: grouped ? undefined : billNumber,
           group_name: grouped ? groupName : undefined,
           food_rating: foodQuality,

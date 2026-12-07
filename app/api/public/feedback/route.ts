@@ -3,15 +3,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createHash } from 'crypto'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSettings } from '@/lib/settings'
-import { isBranch, isOutlet, usesGroupName, MAX_RESPONSES_PER_BILL } from '@/lib/venues'
+import { isBranch, isOutlet, usesGroupName } from '@/lib/venues'
 import { insertFeedback, resolveStaff } from '@/lib/feedbackInsert'
 import { billResponseCount, effectiveBillLimit } from '@/lib/billLimit'
 
 const HOW_HEARD_OPTIONS = ['online', 'referral', 'repeat_guest', 'other']
-const RATE_LIMIT_MAX = 20
-const RATE_LIMIT_WINDOW_MINUTES = 10
-// A conference room shares one connection, so Eswara gets a higher limit.
-const GROUP_RATE_LIMIT_MAX = 200
 
 function isRating(value: unknown, min: number, max: number) {
   return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
@@ -85,8 +81,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Please select how you heard about us' }, { status: 400 })
   }
 
+  const submissionId =
+    typeof body.submission_id === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(body.submission_id) ? body.submission_id : null
+
   const supabase = createServiceClient()
   const hash = clientHash(req)
+
+  // A resend of something already saved (the guest tapped twice, or the reply was lost) is a success.
+  if (submissionId) {
+    const { data: already } = await supabase
+      .from('feedback')
+      .select('id')
+      .eq('submission_id', submissionId)
+      .maybeSingle()
+    if (already) return NextResponse.json({ success: true, duplicate: true })
+  }
 
   let groupName: string | null = null
   if (grouped) {
@@ -122,7 +131,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const staff = await resolveStaff(supabase, body.served_by_list, body.served_by)
+  const staff = await resolveStaff(supabase, body.served_by_list, body.served_by, { rosterOnly: true })
 
   const { error } = await insertFeedback(supabase, {
     bill_number: grouped ? null : bill_number,
@@ -149,10 +158,19 @@ export async function POST(req: NextRequest) {
     comment: cleanText(body.comment, 2000),
     guest_name: cleanText(body.guest_name, 100),
     guest_phone: cleanText(body.guest_phone, 100),
+    submission_id: submissionId,
   })
 
   if (error) {
     if (error.code === '23505') {
+      if (submissionId) {
+        const { data: existing } = await supabase
+          .from('feedback')
+          .select('id')
+          .eq('submission_id', submissionId)
+          .maybeSingle()
+        if (existing) return NextResponse.json({ success: true, duplicate: true })
+      }
       return NextResponse.json(
         { error: 'This bill number has already been used. Please check the receipt.' },
         { status: 409 }

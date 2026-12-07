@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { canonicalise, cleanNames, splitStaff } from '@/lib/staffNames'
+import { canonicalise, cleanNames, splitStaff, staffKey } from '@/lib/staffNames'
 
 // Works out the individual staff named on a submission. Accepts an array
 // (served_by_list) or the old comma-joined text (served_by), and uses the
@@ -7,7 +7,8 @@ import { canonicalise, cleanNames, splitStaff } from '@/lib/staffNames'
 export async function resolveStaff(
   supabase: SupabaseClient,
   list: unknown,
-  joined: unknown
+  joined: unknown,
+  opts: { rosterOnly?: boolean } = {}
 ): Promise<{ served_by: string | null; served_by_list: string[] }> {
   let names: string[] = []
   if (Array.isArray(list)) names = cleanNames(list)
@@ -15,7 +16,14 @@ export async function resolveStaff(
 
   if (names.length > 0) {
     const { data } = await supabase.from('roster').select('name').eq('active', true)
-    names = canonicalise(names, (data || []).map((r: { name: string }) => r.name))
+    const roster = (data || []).map((r: { name: string }) => r.name)
+    names = canonicalise(names, roster)
+    // Guests can only pick people on the roster; anything else is dropped so nobody can
+    // invent a name that would show up in the staff rankings.
+    if (opts.rosterOnly) {
+      const known = new Set(roster.map(staffKey))
+      names = names.filter((n) => known.has(staffKey(n)))
+    }
   }
   return { served_by: names.length ? names.join(', ') : null, served_by_list: names }
 }
