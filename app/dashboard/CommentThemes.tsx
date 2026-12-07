@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { fmtDate } from '@/lib/time'
 import { highlight, themeReport } from '@/lib/themes'
 import { GOOD, LOW, MID } from '@/lib/palette'
+import { themeTip } from '@/lib/tips'
+import { Hint } from './Tip'
 
 export type ThemeComment = {
   id: string
@@ -47,8 +49,9 @@ export function CommentThemes({ result, previous }: { result: ThemeResult; previ
             const change = t.before == null ? null : t.mentions - t.before
             return (
               <div key={t.key}>
-                <button
-                  type="button"
+                <Hint
+                  as="button"
+                  tip={themeTip(t)}
                   disabled={!t.mentions}
                   aria-expanded={isOpen}
                   onClick={() => setOpen((cur) => (isOpen ? cur.filter((k) => k !== t.key) : [...cur, t.key]))}
@@ -72,7 +75,7 @@ export function CommentThemes({ result, previous }: { result: ThemeResult; previ
                       {t.unhappy} · {happy}
                     </span>
                   </span>
-                </button>
+                </Hint>
                 {isOpen && (
                   <div className="flex flex-col gap-2 pb-3">
                     {t.latest.map((c) => (

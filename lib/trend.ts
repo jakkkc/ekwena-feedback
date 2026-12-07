@@ -90,6 +90,9 @@ export function npsPoints(days: NpsDay[], g: Granularity) {
     return {
       label: bucketLabel(items[0].date, items[items.length - 1].date, g),
       score: responses ? Math.round(((p - dt) / responses) * 100) : null,
+      responses,
+      promoters: p,
+      detractors: dt,
     }
   })
 }

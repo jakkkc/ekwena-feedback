@@ -6,6 +6,8 @@ import { HELP, HELP_LINES, type HelpEntry, type HelpKey } from '@/lib/help'
 
 // A section heading with an ⓘ button that explains how the section is worked out.
 // Both the button and the panel are left out of the PDF's chart pictures.
+const heading = 'text-[11px] font-semibold uppercase tracking-wide text-orange'
+
 export function SectionTitle({
   help,
   now,
@@ -46,17 +48,28 @@ export function SectionTitle({
               <X size={14} />
             </button>
           </div>
-          {HELP_LINES.map(([label, key]) => (
-            <p key={key} className="mt-1.5 whitespace-pre-line">
-              <span className="font-semibold">{label}: </span>
-              {entry[key]}
-            </p>
-          ))}
+          {HELP_LINES.map(([label, key]) => {
+            const lines = entry[key].split('\n')
+            return (
+              <div key={key} className="mt-3">
+                <p className={heading}>{label}</p>
+                {lines.length > 1 ? (
+                  <ul className="mt-1 list-disc pl-4 flex flex-col gap-1">
+                    {lines.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-1">{entry[key]}</p>
+                )}
+              </div>
+            )
+          })}
           {now && !entry.scope && (
-            <p className="mt-1.5">
-              <span className="font-semibold">Right now: </span>
-              {now}
-            </p>
+            <div className="mt-3 rounded-lg bg-beige-light px-3 py-2">
+              <p className={heading}>Right now</p>
+              <p className="mt-0.5">{now}</p>
+            </div>
           )}
         </div>
       )}

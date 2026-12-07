@@ -9,7 +9,7 @@ import { getSession } from '@/lib/session'
 import { getSettings } from '@/lib/settings'
 import { fetchAll } from '@/lib/fetchAll'
 import { staffOf, canonicalise } from '@/lib/staffNames'
-import { isFlagged } from '@/lib/attention'
+import { flagReasons, isFlagged } from '@/lib/attention'
 import { addDays, dayOf, hourOf, isDay, todayNairobi, weekdayOf } from '@/lib/time'
 
 type FeedbackRow = {
@@ -377,6 +377,7 @@ export async function GET(req: NextRequest) {
       resolvedAt: f.resolved_at,
       resolvedBy: f.resolved_by,
       resolutionNote: f.resolution_note,
+      reasons: flagReasons(f, cfg),
     })
   const needsAttention = flaggedRows
     .filter((f) => !f.resolved_at)
@@ -422,6 +423,7 @@ export async function GET(req: NextRequest) {
     outlet: f.outlet,
     createdAt: f.created_at,
     isRepeat: f.guest_phone ? contactCounts[contactKey(f.guest_phone)] > 1 : false,
+    visits: f.guest_phone ? contactCounts[contactKey(f.guest_phone)] : 1,
   }))
   const repeatGuestCount = Object.values(contactCounts).filter((c) => c > 1).length
 
@@ -432,11 +434,11 @@ export async function GET(req: NextRequest) {
   }
   const grandAverageByBranch = (['cottages', 'tuuti'] as const).map((branch) => {
     const rows = all.filter((f) => f.branch === branch)
-    return { branch, avg: average(rows.map(allCategoriesOverallOf)), count: rows.length }
+    return { branch, ...areaAverages(rows), avg: average(rows.map(allCategoriesOverallOf)), count: rows.length }
   })
   const grandAverageByOutlet = OUTLETS.map((outlet) => {
     const rows = all.filter((f) => f.outlet === outlet)
-    return { outlet, avg: average(rows.map(allCategoriesOverallOf)), count: rows.length }
+    return { outlet, ...areaAverages(rows), avg: average(rows.map(allCategoriesOverallOf)), count: rows.length }
   }).filter((o) => o.count > 0)
 
   // --- Summary comparison lines (only when both sides have enough responses) ---
@@ -486,6 +488,7 @@ export async function GET(req: NextRequest) {
       return {
         name,
         responses: rows.length,
+        unhappy: rows.filter((r) => isFlagged(r, cfg)).length,
         avgOverall: average(rows.map(allCategoriesOverallOf)),
         nps: npsRows.length > 0 ? Math.round(((prom - det) / npsRows.length) * 100) : null,
       }

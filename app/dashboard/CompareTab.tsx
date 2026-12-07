@@ -10,6 +10,8 @@ import { staffOf, staffKey } from '@/lib/staffNames'
 import { isFlagged, type AttentionRules } from '@/lib/attention'
 import { useAttentionRules } from './useAttentionRules'
 import { SectionTitle } from './SectionTitle'
+import { chartTip, Hint } from './Tip'
+import { compareTip } from '@/lib/tips'
 import { LOW_SAMPLE } from '@/lib/areaStats'
 import { pdfSafe } from '@/lib/pdfText'
 import { addDays, endOfDay, firstOfMonth, fmtDateTime, hourOf, lastOfPreviousMonth, startOfDay, todayNairobi, weekdayOf } from '@/lib/time'
@@ -524,12 +526,12 @@ export function CompareTab() {
                   {lines.map((l) => {
                     const w = winner(l)
                     return (
-                      <tr key={l.label} className="border-t border-beige">
+                      <Hint as="tr" key={l.label} tip={compareTip(l, labelA, labelB)} className="border-t border-beige hover:bg-beige-light transition">
                         <td className="py-2 pr-3">{l.label}</td>
                         <td className={`py-2 pr-3 ${w === 'a' ? 'font-semibold text-green-700' : ''}`}>{fmt(l.a, l.suffix)}</td>
                         <td className={`py-2 pr-3 ${w === 'b' ? 'font-semibold text-green-700' : ''}`}>{fmt(l.b, l.suffix)}</td>
                         <td className="py-2 text-brown-light">{diffOf(l)}</td>
-                      </tr>
+                      </Hint>
                     )
                   })}
                 </tbody>
@@ -545,7 +547,7 @@ export function CompareTab() {
                 <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
                 <XAxis dataKey="name" stroke="#5D4037" fontSize={11} interval={0} angle={-30} textAnchor="end" height={60} />
                 <YAxis domain={[0, 5]} stroke="#5D4037" fontSize={12} />
-                <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
+                <Tooltip {...chartTip<{ name: string }>((p) => compareTip(lines.find((l) => l.label === p.name)!, labelA, labelB))} />
                 <Legend />
                 <Bar dataKey="A" name={`A: ${labelA}`} fill={A_COLOR} radius={[6, 6, 0, 0]} />
                 <Bar dataKey="B" name={`B: ${labelB}`} fill={B_COLOR} radius={[6, 6, 0, 0]} />

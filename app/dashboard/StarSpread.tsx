@@ -1,6 +1,8 @@
 import { mostLowRatings } from '@/lib/areaStats'
 import { STAR_COLORS } from '@/lib/palette'
 import type { RatedArea } from '@/lib/trend'
+import { starTip } from '@/lib/tips'
+import { Hint } from './Tip'
 
 type Spread = { key: RatedArea; label: string; stars: number[] }[]
 
@@ -37,14 +39,16 @@ export function StarSpread({
               {row.stars.map((n, i) => {
                 const percent = (n / row.total) * 100
                 return (
-                  <span
+                  <Hint
+                    as="span"
+                    focusable={false}
                     key={i}
-                    title={`${i + 1} star: ${n} of ${row.total} (${Math.round(percent)}%)`}
+                    tip={starTip(row.label, i + 1, n, row.total)}
                     className="flex items-center justify-center overflow-hidden text-[10px] font-body font-semibold"
                     style={{ width: `${percent}%`, background: STAR_COLORS[i].bar, color: STAR_COLORS[i].text }}
                   >
                     {percent >= 10 ? `${Math.round(percent)}%` : ''}
-                  </span>
+                  </Hint>
                 )
               })}
             </span>

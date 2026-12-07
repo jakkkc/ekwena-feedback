@@ -17,6 +17,11 @@ import { AREAS, autoGranularity, npsPoints, previousCounts, previousNps, previou
 import { MIN_FOR_AVERAGE, MIN_RATINGS_TO_RANK, RATED_AREAS } from '@/lib/areaStats'
 import { HELP, HELP_LINES, type HelpEntry } from '@/lib/help'
 import { SectionTitle } from './SectionTitle'
+import { chartTip, Hint } from './Tip'
+import {
+  areaTip, attentionTip, bestTip, busyTip, csatTip, driverTip, groupTip, npsGroupTip, npsTip, npsTrendTip, overallTip,
+  placeTip, ratingTrendTip, repeatTip, shareTip, splitTip, staffTip, totalTip, visitsTip, volumeTip, type TipData,
+} from '@/lib/tips'
 import { StarSpread } from './StarSpread'
 import { CommentThemes, type ThemeResult } from './CommentThemes'
 import { themeReport } from '@/lib/themes'
@@ -47,8 +52,8 @@ function npsLabel(score: number | null): string {
 
 type Stats = {
   grandAverageOverall: { avg: number; count: number }
-  grandAverageByBranch: { branch: string; avg: number; count: number }[]
-  grandAverageByOutlet: { outlet: string; avg: number; count: number }[]
+  grandAverageByBranch: ({ branch: string; avg: number; count: number } & Record<RatedArea, number | null>)[]
+  grandAverageByOutlet: ({ outlet: string; avg: number; count: number } & Record<RatedArea, number | null>)[]
   totalCount: number
   avgOverall: number
   avgHostess: number
@@ -103,11 +108,12 @@ type Stats = {
     comment: string | null; servedBy: string | null
     collectedBy: string | null; guestName: string | null; guestPhone: string | null; createdAt: string
     groupName?: string | null
+    reasons: string[]
   }[]
   resolvedAttention: ResolvedItem[]
-  guestList: { name: string | null; phone: string | null; branch: string; outlet: string | null; createdAt: string; isRepeat: boolean }[]
+  guestList: { name: string | null; phone: string | null; branch: string; outlet: string | null; createdAt: string; isRepeat: boolean; visits: number }[]
   repeatGuestCount: number
-  groupSummary: { name: string; responses: number; avgOverall: number; nps: number | null }[]
+  groupSummary: { name: string; responses: number; unhappy: number; avgOverall: number; nps: number | null }[]
   groupOptions: string[]
   needsAttentionCount: number
   bestFeedbackCount: number
@@ -116,8 +122,9 @@ type Stats = {
 
 
 function StatCard({
-  icon, label, value, href, onClick, delta,
+  icon, label, value, href, onClick, delta, tip,
 }: {
+  tip: TipData
   icon: React.ReactNode
   label: string
   value: string | number
@@ -143,12 +150,12 @@ function StatCard({
       )}
     </>
   )
-  if (!href && !onClick) return <div className={base}>{inner}</div>
+  if (!href && !onClick) return <Hint tip={tip} className={base}>{inner}</Hint>
   const cls = base + ' group cursor-pointer transition duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100'
   return href ? (
-    <a href={href} className={cls}>{inner}</a>
+    <Hint tip={tip} as="a" href={href} className={cls}>{inner}</Hint>
   ) : (
-    <button type="button" onClick={onClick} className={cls}>{inner}</button>
+    <Hint tip={tip} as="button" onClick={onClick} className={cls}>{inner}</Hint>
   )
 }
 
@@ -181,6 +188,12 @@ function downloadCSV(rows: Stats['guestList']) {
 const AREA_FILTERS: Record<RatedArea, string> = {
   food: 'food', service: 'service', ambiance: 'general', hostess: 'hostess',
   beverage: 'beverage', menu: 'menu', wifi: 'wifi', cleanliness: 'ambiance',
+}
+
+const LOWEST_KEYS: Record<string, RatedArea> = {
+  'Food Quality & Options': 'food', 'Quality of Service': 'service', 'General Ambiance': 'ambiance',
+  'Hostess Reception': 'hostess', 'Beverage Quality': 'beverage', 'Menu Variety & Options': 'menu',
+  'Ambiance & Cleanliness': 'cleanliness',
 }
 
 export function ManagerDashboard({ managerName }: { managerName: string }) {
@@ -1007,6 +1020,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
     label: `${OUTLET_NAMES[o.outlet] || o.outlet} (${o.count})`,
   }))
   const comparedAreas = RATED_AREAS.filter((a) => compareAreas.includes(a.key))
+  const starsOf = (key: RatedArea) => stats?.starSpread.find((r) => r.key === key)?.stars ?? [0, 0, 0, 0, 0]
+  const howHeardTotal = stats?.howHeard.reduce((a, h) => a + h.count, 0) ?? 0
+  const collectedTotal = stats?.collectionVolume.reduce((a, c) => a + c.count, 0) ?? 0
 
   return (
     <main className="min-h-screen bg-beige-light p-4 md:p-8">
@@ -1187,10 +1203,11 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             <div className="flex flex-col gap-3">
             <SectionTitle help="cards" now={rightNow}>Headline numbers</SectionTitle>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              <StatCard icon={<MessageSquare size={20} />} label="Total Feedback" value={stats.totalCount} href={feedbackLink()} delta={dlt(stats.totalCount, prevStats?.totalCount)} />
-              <StatCard icon={<Star size={20} />} label="Overall Avg" value={stats.avgOverall || '—'} onClick={() => goToTab('trends')} delta={dlt(stats.avgOverall || null, prevStats?.avgOverall || null)} />
+              <StatCard icon={<MessageSquare size={20} />} label="Total Feedback" value={stats.totalCount} tip={totalTip(stats.totalCount, stats.commentThemes.withComments, prevStats?.totalCount)} href={feedbackLink()} delta={dlt(stats.totalCount, prevStats?.totalCount)} />
+              <StatCard icon={<Star size={20} />} label="Overall Avg" value={stats.avgOverall || '—'} tip={overallTip(stats.avgOverall, stats.avgFoodQuality, stats.avgService, stats.avgGeneralAmbiance, prevStats?.avgOverall)} onClick={() => goToTab('trends')} delta={dlt(stats.avgOverall || null, prevStats?.avgOverall || null)} />
               <StatCard
                 icon={<ThumbsUp size={20} />}
+                tip={npsTip(stats.nps, prevStats?.nps.score)}
                 label={`NPS (${stats.nps.responses} resp.)`}
                 value={stats.nps.score ?? '—'}
                 onClick={() => goToTab('trends')}
@@ -1198,29 +1215,31 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               />
               <StatCard
                 icon={<Smile size={20} />}
+                tip={csatTip(stats.csat.satisfiedCount, stats.csat.totalRatings, stats.csat.percent, prevStats?.csat.percent)}
                 label={`CSAT (${stats.csat.totalRatings} ratings)`}
                 value={stats.csat.percent != null ? `${stats.csat.percent}%` : '—'}
                 onClick={() => goToTab('trends')}
                 delta={dlt(stats.csat.percent, prevStats?.csat.percent, ' pts')}
               />
-              <StatCard icon={<Users2 size={20} />} label="Repeat Guests" value={stats.repeatGuestCount} onClick={() => goToTab('people')} delta={dlt(stats.repeatGuestCount, prevStats?.repeatGuestCount)} />
+              <StatCard icon={<Users2 size={20} />} label="Repeat Guests" value={stats.repeatGuestCount} tip={repeatTip(stats.repeatGuestCount, stats.guestList.length, prevStats?.repeatGuestCount)} onClick={() => goToTab('people')} delta={dlt(stats.repeatGuestCount, prevStats?.repeatGuestCount)} />
             </div>
             </div>
 
             <div className="flex flex-col gap-3">
               <SectionTitle help="areas" now={rightNow}>Average rating by area</SectionTitle>
   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <StatCard icon={<Star size={18} />} label="Food Quality & Options" value={stats.avgFoodQuality || '—'} href={feedbackLink({ cat: 'food' })} />
-                <StatCard icon={<Star size={18} />} label="Quality of Service" value={stats.avgService || '—'} href={feedbackLink({ cat: 'service' })} />
-                <StatCard icon={<Star size={18} />} label="General Ambiance" value={stats.avgGeneralAmbiance || '—'} href={feedbackLink({ cat: 'general' })} />
-                <StatCard icon={<Star size={18} />} label="Hostess Reception" value={stats.avgHostess || '—'} href={feedbackLink({ cat: 'hostess' })} />
-                <StatCard icon={<Star size={18} />} label="Beverage Quality" value={stats.avgBeverage || '—'} href={feedbackLink({ cat: 'beverage' })} />
-                <StatCard icon={<Star size={18} />} label="Wifi Connectivity" value={stats.avgWifi || '—'} href={feedbackLink({ cat: 'wifi' })} />
-                <StatCard icon={<Star size={18} />} label="Menu Variety" value={stats.avgMenuVariety || '—'} href={feedbackLink({ cat: 'menu' })} />
+                <StatCard icon={<Star size={18} />} label="Food Quality & Options" value={stats.avgFoodQuality || '—'} tip={areaTip('Food Quality & Options', stats.avgFoodQuality, starsOf('food'))} href={feedbackLink({ cat: 'food' })} />
+                <StatCard icon={<Star size={18} />} label="Quality of Service" value={stats.avgService || '—'} tip={areaTip('Quality of Service', stats.avgService, starsOf('service'))} href={feedbackLink({ cat: 'service' })} />
+                <StatCard icon={<Star size={18} />} label="General Ambiance" value={stats.avgGeneralAmbiance || '—'} tip={areaTip('General Ambiance', stats.avgGeneralAmbiance, starsOf('ambiance'))} href={feedbackLink({ cat: 'general' })} />
+                <StatCard icon={<Star size={18} />} label="Hostess Reception" value={stats.avgHostess || '—'} tip={areaTip('Hostess Reception', stats.avgHostess, starsOf('hostess'))} href={feedbackLink({ cat: 'hostess' })} />
+                <StatCard icon={<Star size={18} />} label="Beverage Quality" value={stats.avgBeverage || '—'} tip={areaTip('Beverage Quality', stats.avgBeverage, starsOf('beverage'))} href={feedbackLink({ cat: 'beverage' })} />
+                <StatCard icon={<Star size={18} />} label="Wifi Connectivity" value={stats.avgWifi || '—'} tip={areaTip('Wifi Connectivity', stats.avgWifi, starsOf('wifi'))} href={feedbackLink({ cat: 'wifi' })} />
+                <StatCard icon={<Star size={18} />} label="Menu Variety" value={stats.avgMenuVariety || '—'} tip={areaTip('Menu Variety', stats.avgMenuVariety, starsOf('menu'))} href={feedbackLink({ cat: 'menu' })} />
                 <StatCard
                   icon={<Star size={18} />}
                   label="Ambiance & Cleanliness"
                   value={stats.avgAmbianceCleanliness || '—'}
+                  tip={areaTip('Ambiance & Cleanliness', stats.avgAmbianceCleanliness, starsOf('cleanliness'))}
                   href={feedbackLink({ cat: 'ambiance' })}
                 />
               </div>
@@ -1228,26 +1247,33 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
 
 
             {stats.lowestCategory && (
-              <div className="bg-orange/10 border border-orange rounded-2xl p-4 flex items-center gap-3">
+              <Hint
+                tip={areaTip(stats.lowestCategory.label, stats.lowestCategory.value, starsOf(LOWEST_KEYS[stats.lowestCategory.label]))}
+                className="bg-orange/10 border border-orange rounded-2xl p-4 flex items-center gap-3"
+              >
                 <AlertTriangle size={20} className="text-orange shrink-0" />
                 <p className="font-body text-sm text-brown">
                   Your lowest-scoring area right now is{' '}
                   <span className="font-semibold">{stats.lowestCategory.label}</span> at{' '}
                   <span className="font-semibold">{stats.lowestCategory.value}/5</span>.
                 </p>
-              </div>
+              </Hint>
             )}
 
             {stats.comparisonLines.length > 0 && (
               <div className="bg-cream rounded-2xl p-4 shadow-sm flex flex-col gap-1.5">
                 <SectionTitle help="splits" now={rightNow}>Guest and collection comparisons</SectionTitle>
                 {stats.comparisonLines.map((l) => (
-                  <p key={l.key} className="font-body text-sm text-brown">
+                  <Hint
+                    key={l.key}
+                    tip={splitTip({ label: l.aLabel, average: l.aAvg, n: l.aCount }, { label: l.bLabel, average: l.bAvg, n: l.bCount })}
+                    className="font-body text-sm text-brown rounded-lg hover:bg-beige-light transition"
+                  >
                     <span className="font-semibold">{l.aLabel}</span> average{' '}
                     <span className="font-semibold">{l.aAvg}</span> vs{' '}
                     <span className="font-semibold">{l.bAvg}</span> for {l.bLabel.toLowerCase()}{' '}
                     <span className="text-xs text-brown-light">({l.aCount} vs {l.bCount} responses)</span>
-                  </p>
+                  </Hint>
                 ))}
                 <button
                   type="button"
@@ -1294,7 +1320,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
                   <XAxis dataKey="label" stroke="#5D4037" fontSize={12} />
                   <YAxis domain={[0, 5]} stroke="#5D4037" fontSize={12} />
-                  <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
+                  <Tooltip {...chartTip<(typeof stats.branchComparison)[number]>((p) => placeTip(BRANCH_NAMES[p.branch] || p.branch, p.count, p, compareAreas))} />
                   <Legend wrapperStyle={{ fontFamily: 'var(--font-body)', fontSize: 12 }} />
                   {comparedAreas.map((a) => (
                     <Bar key={a.key} dataKey={a.key} name={a.label} fill={seriesColor(compareAreas, a.key)} radius={[6, 6, 0, 0]} />
@@ -1314,7 +1340,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                     <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
                     <XAxis dataKey="label" stroke="#5D4037" fontSize={11} />
                     <YAxis domain={[0, 5]} stroke="#5D4037" fontSize={12} />
-                    <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
+                    <Tooltip {...chartTip<(typeof stats.outletComparison)[number]>((p) => placeTip(OUTLET_NAMES[p.outlet] || p.outlet, p.count, p, compareAreas))} />
                     <Legend wrapperStyle={{ fontFamily: 'var(--font-body)', fontSize: 12 }} />
                     {comparedAreas.map((a) => (
                       <Bar key={a.key} dataKey={a.key} name={a.label} fill={seriesColor(compareAreas, a.key)} radius={[6, 6, 0, 0]} />
@@ -1344,17 +1370,17 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   <p className="text-xs uppercase tracking-wide text-beige-light/80 font-body mb-2">By Branch</p>
                   <div className="flex flex-col gap-1">
                     {stats.grandAverageByBranch.map((b) => (
-                      <button
-                        type="button"
+                      <Hint
+                        as="button"
                         key={b.branch}
-                        title="Filter the dashboard to this one"
+                        tip={placeTip(BRANCH_NAMES[b.branch] || b.branch, b.count, b, [], 'Tap to filter the dashboard to this one.')}
                         onClick={() => setBranchFilter(b.branch as typeof branchFilter)}
                         className="flex justify-between w-full text-left text-sm font-body rounded px-1 -mx-1 hover:bg-cream/10 active:scale-[0.99] transition">
                         <span>{BRANCH_NAMES[b.branch] || b.branch}</span>
                         <span className="font-semibold">
                           {b.avg || '-'} <span className="text-xs font-normal text-beige-light/70">({b.count})</span>
                         </span>
-                      </button>
+                      </Hint>
                     ))}
                   </div>
                 </div>
@@ -1365,17 +1391,17 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                       <span className="text-sm font-body text-beige-light/70">No outlet data yet.</span>
                     )}
                     {stats.grandAverageByOutlet.map((o) => (
-                      <button
-                        type="button"
+                      <Hint
+                        as="button"
                         key={o.outlet}
-                        title="Filter the dashboard to this one"
+                        tip={placeTip(OUTLET_NAMES[o.outlet] || o.outlet, o.count, o, [], 'Tap to filter the dashboard to this one.')}
                         onClick={() => setOutletFilter(o.outlet as typeof outletFilter)}
                         className="flex justify-between w-full text-left text-sm font-body rounded px-1 -mx-1 hover:bg-cream/10 active:scale-[0.99] transition">
                         <span>{OUTLET_NAMES[o.outlet] || o.outlet}</span>
                         <span className="font-semibold">
                           {o.avg || '-'} <span className="text-xs font-normal text-beige-light/70">({o.count})</span>
                         </span>
-                      </button>
+                      </Hint>
                     ))}
                   </div>
                 </div>
@@ -1448,7 +1474,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
                   <XAxis dataKey="label" stroke="#5D4037" fontSize={11} />
                   <YAxis domain={[0, 5]} stroke="#5D4037" fontSize={12} />
-                  <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
+                  <Tooltip {...chartTip<(typeof trendWithPrev)[number]>((p) => ratingTrendTip(p, trendAreas))} />
                   {shownAreas.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} />}
                   {shownAreas.map((a) => (
                     <Line
@@ -1495,7 +1521,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
                   <XAxis dataKey="label" stroke="#5D4037" fontSize={11} />
                   <YAxis allowDecimals={false} stroke="#5D4037" fontSize={12} />
-                  <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
+                  <Tooltip {...chartTip<(typeof volumeData)[number]>(volumeTip)} />
                   <Bar dataKey="count" name="Responses" fill="#D68A52" radius={[6, 6, 0, 0]} />
                   {!!prevCounts && showPrevLine && (
                     <Line
@@ -1528,7 +1554,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
                   <XAxis dataKey="label" stroke="#5D4037" fontSize={11} />
                   <YAxis domain={[-100, 100]} stroke="#5D4037" fontSize={12} />
-                  <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
+                  <Tooltip {...chartTip<(typeof npsTrendFormatted)[number]>(npsTrendTip)} />
                   <Line
                     type="monotone"
                     dataKey="score"
@@ -1569,11 +1595,10 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   <div className="flex flex-col divide-y divide-beige">
                     {stats.npsDrivers.drivers.map((d) => {
                       const maxR = Math.max(...stats.npsDrivers.drivers!.map((x) => x.r), 0.01)
-                      const cat = AREA_FILTERS[d.key]
                       const content = (
                         <>
                           <span className="w-24 shrink-0 text-sm font-body text-brown">{d.label}</span>
-                          <span className="flex-1 h-3 rounded-full bg-beige-light overflow-hidden" title={`Link with recommending: ${d.r.toFixed(2)}`}>
+                          <span className="flex-1 h-3 rounded-full bg-beige-light overflow-hidden">
                             <span className="block h-full bg-orange" style={{ width: `${Math.max(0, (d.r / maxR) * 100)}%` }} />
                           </span>
                           <span className="w-12 shrink-0 text-right text-sm font-body font-semibold text-brown">{d.avg}★</span>
@@ -1589,12 +1614,10 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                           </span>
                         </>
                       )
-                      return cat ? (
-                        <a key={d.key} href={feedbackLink({ cat })} className="flex items-center gap-3 py-2.5 hover:bg-beige-light transition">
+                      return (
+                        <Hint key={d.key} tip={driverTip(d)} as="a" href={feedbackLink({ cat: AREA_FILTERS[d.key] })} className="flex items-center gap-3 py-2.5 hover:bg-beige-light transition">
                           {content}
-                        </a>
-                      ) : (
-                        <div key={d.key} className="flex items-center gap-3 py-2.5">{content}</div>
+                        </Hint>
                       )
                     })}
                   </div>
@@ -1629,7 +1652,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                           <XAxis dataKey="label" stroke="#5D4037" fontSize={11} />
                           <YAxis yAxisId="n" allowDecimals={false} stroke="#5D4037" fontSize={12} />
                           <YAxis yAxisId="r" orientation="right" domain={[0, 5]} stroke="#BF6B34" fontSize={12} />
-                          <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
+                          <Tooltip {...chartTip<(typeof weekdayData)[number]>((p) => busyTip(p.label, p.count, stats.totalCount, p.avgOverall))} />
                           <Legend wrapperStyle={{ fontSize: 12 }} />
                           <Bar yAxisId="n" dataKey="count" name="Responses" fill="#D68A52" radius={[6, 6, 0, 0]} />
                           <Line yAxisId="r" type="monotone" dataKey="avg" name="Avg rating" stroke="#3E2723" strokeWidth={2} dot={{ r: 3 }} connectNulls />
@@ -1644,7 +1667,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                           <XAxis dataKey="label" stroke="#5D4037" fontSize={11} />
                           <YAxis yAxisId="n" allowDecimals={false} stroke="#5D4037" fontSize={12} />
                           <YAxis yAxisId="r" orientation="right" domain={[0, 5]} stroke="#BF6B34" fontSize={12} />
-                          <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
+                          <Tooltip {...chartTip<(typeof hourData)[number]>((p) => busyTip(`${p.label} to ${p.label.slice(0, 2)}:59`, p.count, stats.totalCount, p.avgOverall))} />
                           <Legend wrapperStyle={{ fontSize: 12 }} />
                           <Bar yAxisId="n" dataKey="count" name="Responses" fill="#D68A52" radius={[6, 6, 0, 0]} />
                           <Line yAxisId="r" type="monotone" dataKey="avg" name="Avg rating" stroke="#3E2723" strokeWidth={2} dot={{ r: 3 }} connectNulls />
@@ -1668,6 +1691,10 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                     <div className="w-32 h-32 shrink-0 relative">
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
+                          <Tooltip
+                            {...chartTip<{ name: string; value: number }>((p) => npsGroupTip(p.name, p.value, stats.nps.responses))}
+                            allowEscapeViewBox={{ x: true, y: true }}
+                          />
                           <Pie
                             data={[
                               { name: 'Promoters', value: stats.nps.promoters },
@@ -1692,27 +1719,27 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                       </div>
                     </div>
                     <div className="flex flex-col gap-2 flex-1 w-full">
-                      <div className="flex justify-between text-sm font-body">
+                      <Hint tip={npsGroupTip('Promoters', stats.nps.promoters, stats.nps.responses)} className="flex justify-between text-sm font-body">
                         <span className="text-brown flex items-center gap-1.5">
                           <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: GOOD }} />
                           Promoters (9–10)
                         </span>
                         <span className="text-brown-light">{stats.nps.promoters}</span>
-                      </div>
-                      <div className="flex justify-between text-sm font-body">
+                      </Hint>
+                      <Hint tip={npsGroupTip('Passives', stats.nps.passives, stats.nps.responses)} className="flex justify-between text-sm font-body">
                         <span className="text-brown flex items-center gap-1.5">
                           <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: MID }} />
                           Passives (7–8)
                         </span>
                         <span className="text-brown-light">{stats.nps.passives}</span>
-                      </div>
-                      <div className="flex justify-between text-sm font-body">
+                      </Hint>
+                      <Hint tip={npsGroupTip('Detractors', stats.nps.detractors, stats.nps.responses)} className="flex justify-between text-sm font-body">
                         <span className="text-brown flex items-center gap-1.5">
                           <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: LOW }} />
                           Detractors (0–6)
                         </span>
                         <span className="text-brown-light">{stats.nps.detractors}</span>
-                      </div>
+                      </Hint>
                     </div>
                   </div>
                 )}
@@ -1730,7 +1757,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                       <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
                       <XAxis type="number" stroke="#5D4037" fontSize={12} allowDecimals={false} />
                       <YAxis type="category" dataKey="label" stroke="#5D4037" fontSize={12} width={90} />
-                      <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
+                      <Tooltip {...chartTip<{ label: string; count: number }>((p) => shareTip(p.label, 'Guests', p.count, howHeardTotal, 'Of the guests who answered this question.'))} />
                       <Bar dataKey="count" fill="#BF6B34" radius={[0, 6, 6, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
@@ -1753,7 +1780,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                 ) : (
                   <div className="flex flex-col gap-2">
                     {stats.staffLeaderboard.map((s, i) => (
-                      <div key={s.name} className="border-b border-beige pb-2 last:border-0">
+                      <Hint key={s.name} tip={staffTip(s, i + 1)} className="border-b border-beige pb-2 last:border-0 rounded-lg hover:bg-beige-light transition">
                         {!s.ranked && (i === 0 || stats.staffLeaderboard[i - 1].ranked) && (
                           <p className="text-xs font-semibold text-brown-light font-body mb-1.5">
                             Too few ratings to rank (under {MIN_RATINGS_TO_RANK})
@@ -1773,7 +1800,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                           Food {s.avgFood || '—'} · Service {s.avgService || '—'} · Ambiance {s.avgAmbiance || '—'}
                           {s.avgHostess ? ` · Hostess ${s.avgHostess}` : ''}
                         </p>
-                      </div>
+                      </Hint>
                     ))}
                     <p className="text-[11px] text-brown-light font-body">
                       When a guest names several staff, each person is credited with that full response on their own.
@@ -1792,7 +1819,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                       <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
                       <XAxis type="number" stroke="#5D4037" fontSize={12} allowDecimals={false} />
                       <YAxis type="category" dataKey="name" stroke="#5D4037" fontSize={11} width={100} />
-                      <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
+                      <Tooltip {...chartTip<{ name: string; count: number }>((p) => shareTip(p.name, 'Collected', p.count, collectedTotal, 'Their share of everything collected in this period.'))} />
                       <Bar dataKey="count" fill="#D68A52" radius={[0, 6, 6, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
@@ -1818,14 +1845,14 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                     </thead>
                     <tbody>
                       {stats.groupSummary.map((g) => (
-                        <tr key={g.name} className="border-t border-beige">
+                        <Hint as="tr" key={g.name} tip={groupTip(g)} className="border-t border-beige hover:bg-beige-light transition">
                           <td className="py-2 font-semibold">
                             <a href={feedbackLink({ group: g.name })} className="underline decoration-dotted hover:text-orange transition">{g.name}</a>
                           </td>
                           <td className="py-2">{g.responses}</td>
                           <td className="py-2">{g.avgOverall}★</td>
                           <td className="py-2">{g.nps ?? "-"}</td>
-                        </tr>
+                        </Hint>
                       ))}
                     </tbody>
                   </table>
@@ -1874,12 +1901,15 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                             {fmtDate(n.createdAt, { month: 'short', day: 'numeric' })}
                           </span>
                         </div>
-                        <div className="flex flex-wrap gap-3 text-xs text-green-700 font-body mb-1">
+                        <Hint
+                          tip={bestTip([n.foodRating, n.serviceRating, n.ambianceRating, n.hostessRating, n.cleanlinessRating, n.valueRating, n.waitTimeRating])}
+                          className="flex flex-wrap gap-3 text-xs text-green-700 font-body mb-1"
+                        >
                           <span>Food {n.foodRating}★</span>
                           <span>Service {n.serviceRating}★</span>
                           <span>Ambiance {n.ambianceRating}★</span>
                           {n.npsScore != null && <span>NPS {n.npsScore}</span>}
-                        </div>
+                        </Hint>
                         {optionalRatings.length > 0 && (
                           <div className="flex flex-wrap gap-3 text-xs text-green-700 font-body mb-1">
                             {optionalRatings.map((r) => (
@@ -1928,7 +1958,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                             {fmtDate(n.createdAt, { month: 'short', day: 'numeric' })}
                           </span>
                         </div>
-                        <div className="flex flex-wrap gap-3 text-xs text-brown-light font-body mb-1">
+                        <Hint tip={attentionTip(n.reasons)} className="flex flex-wrap gap-3 text-xs text-brown-light font-body mb-1">
                           <span className={n.foodRating <= 2 ? 'text-red-700 font-semibold' : ''}>
                             Food {n.foodRating}★
                           </span>
@@ -1941,7 +1971,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                           {n.npsScore != null && (
                             <span className={n.npsScore <= 6 ? 'text-red-700 font-semibold' : ''}>NPS {n.npsScore}</span>
                           )}
-                        </div>
+                        </Hint>
                         {optionalRatings.length > 0 && (
                           <div className="flex flex-wrap gap-3 text-xs text-brown-light font-body mb-1">
                             {optionalRatings.map((r) => (
@@ -2036,7 +2066,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                       <div>
                         <span className="text-brown">{g.name || 'Anonymous'}</span>
                         {g.isRepeat && (
-                          <span className="ml-2 text-[10px] bg-orange text-cream px-2 py-0.5 rounded-full">Repeat</span>
+                          <Hint as="span" tip={visitsTip(g.visits)} className="ml-2 text-[10px] bg-orange text-cream px-2 py-0.5 rounded-full">Repeat</Hint>
                         )}
                         <p className="text-xs text-brown-light">{g.phone}</p>
                       </div>

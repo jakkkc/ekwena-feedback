@@ -19,18 +19,27 @@ export type AttentionRow = {
   nps_score?: number | null
 }
 
+// What made a response need attention, in words. Empty when nothing did.
+export function flagReasons(r: AttentionRow, rules: AttentionRules): string[] {
+  const areas: [string, string, number | null | undefined][] = [
+    ['food', 'Food', r.food_rating],
+    ['service', 'Service', r.service_rating],
+    ['ambiance', 'General Ambiance', r.ambiance_rating],
+    ['hostess', 'Hostess', r.hostess_rating],
+    ['cleanliness', 'Ambiance & Cleanliness', r.cleanliness_rating],
+    ['value', 'Menu Variety', r.value_rating],
+    ['wait_time', 'Beverage', r.wait_time_rating],
+    ['wifi', 'Wifi', r.wifi_rating],
+  ]
+  const reasons = areas
+    .filter(([key, , v]) => rules.attention_categories.includes(key) && v != null && v <= rules.attention_rating_max)
+    .map(([, label, v]) => `${label}: ${v} ${v === 1 ? 'star' : 'stars'}`)
+  if (rules.attention_nps_enabled && r.nps_score != null && r.nps_score <= rules.attention_nps_max) {
+    reasons.push(`Recommend score: ${r.nps_score} out of 10`)
+  }
+  return reasons
+}
+
 export function isFlagged(r: AttentionRow, rules: AttentionRules): boolean {
-  const has = (k: string) => rules.attention_categories.includes(k)
-  const checked: (number | null | undefined)[] = []
-  if (has('food')) checked.push(r.food_rating)
-  if (has('service')) checked.push(r.service_rating)
-  if (has('ambiance')) checked.push(r.ambiance_rating)
-  if (has('hostess')) checked.push(r.hostess_rating)
-  if (has('cleanliness')) checked.push(r.cleanliness_rating)
-  if (has('value')) checked.push(r.value_rating)
-  if (has('wait_time')) checked.push(r.wait_time_rating)
-  if (has('wifi')) checked.push(r.wifi_rating)
-  const ratingLow = checked.some((v) => v != null && v <= rules.attention_rating_max)
-  const npsLow = rules.attention_nps_enabled && r.nps_score != null && r.nps_score <= rules.attention_nps_max
-  return ratingLow || npsLow
+  return flagReasons(r, rules).length > 0
 }
