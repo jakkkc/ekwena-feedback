@@ -39,8 +39,8 @@ export function PublicFeedbackForm({
   useEffect(() => {
     if (!grouped) return
     fetch(`/api/public/groups?branch=${branch}`)
-      .then((r) => r.json())
-      .then((d) => setGroupOptions(d.groups || []))
+      .then((r) => (r.ok ? r.json() : { groups: [] }))
+      .then((d) => setGroupOptions(Array.isArray(d.groups) ? d.groups : []))
       .catch(() => setGroupOptions([]))
       .finally(() => setGroupsLoaded(true))
   }, [grouped, branch])

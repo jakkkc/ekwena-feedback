@@ -53,9 +53,14 @@ export function WaiterFeedbackForm({
     if (!grouped) return
     const KEY = `fb_groups_cache_v1_${branchKey}`
     fetch(`/api/public/groups?branch=${branchKey}`)
-      .then((r) => r.json())
+      .then((r) => {
+        // A server error must not replace the saved list with an empty one.
+        if (!r.ok) throw new Error('groups failed')
+        return r.json()
+      })
       .then((d) => {
-        const list: string[] = d.groups || []
+        if (!Array.isArray(d.groups)) throw new Error('groups missing')
+        const list: string[] = d.groups
         setGroupOptions(list)
         try { localStorage.setItem(KEY, JSON.stringify(list)) } catch {}
       })
@@ -92,9 +97,13 @@ export function WaiterFeedbackForm({
 
   useEffect(() => {
     fetch('/api/roster')
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error('roster failed')
+        return res.json()
+      })
       .then((data) => {
-        const list = data.roster || []
+        if (!Array.isArray(data.roster)) throw new Error('roster missing')
+        const list = data.roster
         setRoster(list)
         if (list.length > 0) saveRosterCache(list)
       })
