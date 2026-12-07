@@ -1,3 +1,4 @@
+import { areaAverages, rankStaff, starSpread } from '@/lib/areaStats'
 import { contactKey } from '@/lib/contact'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -153,12 +154,10 @@ export async function GET(req: NextRequest) {
     const rows = branchScope.filter((f) => f.branch === branch)
     return {
       branch,
-      avgFood: average(rows.map((f) => f.food_rating)),
-      avgService: average(rows.map((f) => f.service_rating)),
-      avgAmbiance: average(rows.map((f) => f.ambiance_rating)),
+      ...areaAverages(rows),
       count: rows.length,
     }
-  })
+  }).filter((b) => b.count > 0)
 
   // --- Outlet comparison (respects branch+date filters, ignores outlet filter) ---
   const outletScope = all.filter((f) => matchesBranch(f) && matchesDate(f))
@@ -166,9 +165,7 @@ export async function GET(req: NextRequest) {
     const rows = outletScope.filter((f) => f.outlet === outlet)
     return {
       outlet,
-      avgFood: average(rows.map((f) => f.food_rating)),
-      avgService: average(rows.map((f) => f.service_rating)),
-      avgAmbiance: average(rows.map((f) => f.ambiance_rating)),
+      ...areaAverages(rows),
       count: rows.length,
     }
   }).filter((o) => o.count > 0)
@@ -323,7 +320,7 @@ export async function GET(req: NextRequest) {
   })
   const avgOf = (rows: FeedbackRow[], get: (f: FeedbackRow) => number | null) =>
     average(rows.map(get).filter((v): v is number => v != null))
-  const staffLeaderboard = Object.entries(staffGroups)
+  const staffAverages = Object.entries(staffGroups)
     .map(([name, rows]) => ({
       name,
       avgOverall: average(rows.map(overallOf)),
@@ -337,7 +334,7 @@ export async function GET(req: NextRequest) {
       avgCleanliness: avgOf(rows, (f) => f.cleanliness_rating),
       avgNps: avgOf(rows, (f) => f.nps_score),
     }))
-    .sort((a, b) => b.avgOverall - a.avgOverall || b.count - a.count)
+  const staffLeaderboard = rankStaff(staffAverages)
 
   // --- Data collection volume (who logged in and ran the device) ---
   const collectionCounts: Record<string, number> = {}
@@ -488,6 +485,7 @@ export async function GET(req: NextRequest) {
   })
 
   return NextResponse.json({
+    starSpread: starSpread(filtered),
     byWeekday,
     byHour,
     comparisonLines,

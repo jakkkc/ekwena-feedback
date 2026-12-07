@@ -13,7 +13,8 @@ import { ResolveButton, ResolvedList, type ResolvedItem } from './ResolveControl
 import { Tabs } from './Tabs'
 import { CompareTab } from './CompareTab'
 import { QuickDates, presetsFor } from './QuickDates'
-import { AREAS, autoGranularity, npsPoints, previousOverall, ratingPoints, type AreaKey, type Granularity, type NpsDay, type TrendDay } from '@/lib/trend'
+import { AREAS, autoGranularity, npsPoints, previousOverall, ratingPoints, type AreaKey, type Granularity, type NpsDay, type RatedArea, type TrendDay } from '@/lib/trend'
+import { MIN_RATINGS_TO_RANK, RATED_AREAS } from '@/lib/areaStats'
 import { addDays, daysBetween, fmtDate, fmtDateTime, todayNairobi } from '@/lib/time'
 
 const BRANCH_NAMES: Record<string, string> = {
@@ -51,8 +52,9 @@ type Stats = {
   avgGeneralAmbiance: number
   avgAmbianceCleanliness: number
   lowestCategory: { label: string; value: number } | null
-  branchComparison: { branch: string; avgFood: number; avgService: number; avgAmbiance: number; count: number }[]
-  outletComparison: { outlet: string; avgFood: number; avgService: number; avgAmbiance: number; count: number }[]
+  branchComparison: ({ branch: string; count: number } & Record<RatedArea, number | null>)[]
+  outletComparison: ({ outlet: string; count: number } & Record<RatedArea, number | null>)[]
+  starSpread: { key: RatedArea; label: string; stars: number[] }[]
   trend: TrendDay[]
   byWeekday: { label: string; count: number; avgOverall: number | null }[]
   byHour: { hour: number; count: number; avgOverall: number | null }[]
@@ -69,6 +71,7 @@ type Stats = {
     aAvg: number; bAvg: number; aCount: number; bCount: number
   }[]
   staffLeaderboard: {
+    ranked: boolean
     name: string; avgOverall: number; count: number
     avgFood: number; avgService: number; avgAmbiance: number
     avgHostess: number; avgBeverage: number; avgMenu: number; avgCleanliness: number; avgNps: number
@@ -175,6 +178,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   const [trendGran, setTrendGran] = useState<'auto' | Granularity>('auto')
   const [trendAreas, setTrendAreas] = useState<AreaKey[]>(['overall'])
   const [showPrevLine, setShowPrevLine] = useState(true)
+  const [compareAreas, setCompareAreas] = useState<RatedArea[]>(['food', 'service', 'ambiance'])
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [stats, setStats] = useState<Stats | null>(null)
@@ -707,8 +711,8 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
         }
       }
 
-      await addChart(branchComparisonRef, 'Branch Comparison — average Food Quality, Service, and Ambiance side by side.')
-      await addChart(outletComparisonRef, 'Outlet Comparison — the same three core ratings, broken out by outlet.')
+      await addChart(branchComparisonRef, 'Branch Comparison — average rating by area, with the number of responses beside each name.')
+      await addChart(outletComparisonRef, 'Outlet Comparison — the same areas, broken out by outlet.')
       await addChart(ratingTrendRef, `Rating Trend — average rating per ${perWord} across the selected period.`)
       await addChart(feedbackVolumeRef, `Feedback Volume — number of submissions received per ${perWord}.`)
       addNpsBreakdownVisual()
@@ -723,7 +727,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
         autoTable(doc, {
           startY: y,
           head: [['Rank', 'Staff', 'Avg Rating', 'Food', 'Service', 'Ambiance', 'Reviews']],
-          body: stats.staffLeaderboard.map((s, i) => [`#${i + 1}`, s.name, `${s.avgOverall}★`, s.avgFood, s.avgService, s.avgAmbiance, s.count]),
+          body: stats.staffLeaderboard.map((s, i) => [s.ranked ? `#${i + 1}` : '—', s.name, `${s.avgOverall}★`, s.avgFood, s.avgService, s.avgAmbiance, s.count]),
           margin: { left: margin, right: margin },
           theme: 'striped',
           styles: { font: 'helvetica', fontSize: 9, textColor: BROWN, cellPadding: 6 },
@@ -931,13 +935,14 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
 
   const branchComparisonFormatted = stats?.branchComparison.map((b) => ({
     ...b,
-    label: BRANCH_NAMES[b.branch] || b.branch,
+    label: `${BRANCH_NAMES[b.branch] || b.branch} (${b.count})`,
   }))
 
   const outletComparisonFormatted = stats?.outletComparison.map((o) => ({
     ...o,
-    label: OUTLET_NAMES[o.outlet] || o.outlet,
+    label: `${OUTLET_NAMES[o.outlet] || o.outlet} (${o.count})`,
   }))
+  const comparedAreas = RATED_AREAS.filter((a) => compareAreas.includes(a.key))
 
   return (
     <main className="min-h-screen bg-beige-light p-4 md:p-8">
@@ -1183,20 +1188,91 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               </div>
             )}
 
+            <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
+              <h2 className="font-heading text-lg text-brown mb-1">Spread of stars</h2>
+              <p className="text-xs text-brown-light font-body mb-4">
+                How many ratings in each area were low (1-2, red), middling (3, grey) or good (4-5, green).
+              </p>
+              <div className="flex flex-col gap-2">
+                {stats.starSpread.map((row) => {
+                  const total = row.stars.reduce((a, b) => a + b, 0)
+                  const low = row.stars[0] + row.stars[1]
+                  const mid = row.stars[2]
+                  const good = row.stars[3] + row.stars[4]
+                  const pct = (n: number) => (total ? (n / total) * 100 : 0)
+                  // Only areas the Feedback page can filter by are links.
+                  const cat = ({ hostess: 'hostess', beverage: 'beverage', menu: 'menu', wifi: 'wifi', ambiance: 'ambiance', cleanliness: 'ambiance' } as Partial<Record<RatedArea, string>>)[row.key]
+                  const content = (
+                    <>
+                      <span className="w-24 shrink-0 text-xs font-body text-brown">{row.label}</span>
+                      <span
+                        className="flex-1 flex h-3.5 rounded-full overflow-hidden bg-beige"
+                        role="img"
+                        aria-label={`${row.label}: ${low} low, ${mid} middling, ${good} good, out of ${total}`}
+                        title={row.stars.map((n, i) => `${i + 1} star: ${n}`).join(' · ')}
+                      >
+                        <span style={{ width: `${pct(low)}%`, background: '#C0392B' }} />
+                        <span style={{ width: `${pct(mid)}%`, background: '#B8ADA5' }} />
+                        <span style={{ width: `${pct(good)}%`, background: '#2E7D32' }} />
+                      </span>
+                      <span className="w-28 shrink-0 text-right text-xs font-body text-brown-light">
+                        {total ? `${Math.round(pct(low))}% low (${total})` : 'No ratings'}
+                      </span>
+                    </>
+                  )
+                  return cat && total ? (
+                    <a key={row.key} href={feedbackLink({ cat })} className="flex items-center gap-3 rounded-lg hover:bg-beige-light transition">
+                      {content}
+                    </a>
+                  ) : (
+                    <div key={row.key} className="flex items-center gap-3">{content}</div>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-brown font-body mr-1">Compare branches and outlets on</span>
+              {RATED_AREAS.map((a) => {
+                const on = compareAreas.includes(a.key)
+                return (
+                  <button
+                    key={a.key}
+                    onClick={() =>
+                      setCompareAreas((cur) =>
+                        cur.includes(a.key) ? (cur.length > 1 ? cur.filter((k) => k !== a.key) : cur) : [...cur, a.key]
+                      )
+                    }
+                    aria-pressed={on}
+                    className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-body border transition ${
+                      on ? 'bg-white border-brown/40 text-brown font-semibold' : 'bg-cream border-beige text-brown-light hover:border-orange'
+                    }`}
+                  >
+                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: on ? a.color : '#D9CDC2' }} />
+                    {a.label}
+                  </button>
+                )
+              })}
+            </div>
+
             <div ref={branchComparisonRef} className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
               <h2 className="font-heading text-lg text-brown mb-4">Branch Comparison</h2>
-              <ResponsiveContainer width="100%" height={240}>
+              {branchComparisonFormatted && branchComparisonFormatted.length > 0 ? (
+                <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={branchComparisonFormatted}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
                   <XAxis dataKey="label" stroke="#5D4037" fontSize={12} />
                   <YAxis domain={[0, 5]} stroke="#5D4037" fontSize={12} />
                   <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
                   <Legend wrapperStyle={{ fontFamily: 'var(--font-body)', fontSize: 12 }} />
-                  <Bar dataKey="avgFood" name="Food Quality" fill="#BF6B34" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="avgService" name="Service" fill="#D68A52" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="avgAmbiance" name="Ambiance" fill="#3E2723" radius={[6, 6, 0, 0]} />
+                  {comparedAreas.map((a) => (
+                    <Bar key={a.key} dataKey={a.key} name={a.label} fill={a.color} radius={[6, 6, 0, 0]} />
+                  ))}
                 </BarChart>
               </ResponsiveContainer>
+              ) : (
+                <p className="text-brown-light text-sm font-body">No responses in this period.</p>
+              )}
             </div>
 
             <div ref={outletComparisonRef} className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
@@ -1209,9 +1285,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                     <YAxis domain={[0, 5]} stroke="#5D4037" fontSize={12} />
                     <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
                     <Legend wrapperStyle={{ fontFamily: 'var(--font-body)', fontSize: 12 }} />
-                    <Bar dataKey="avgFood" name="Food Quality" fill="#BF6B34" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="avgService" name="Service" fill="#D68A52" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="avgAmbiance" name="Ambiance" fill="#3E2723" radius={[6, 6, 0, 0]} />
+                    {comparedAreas.map((a) => (
+                      <Bar key={a.key} dataKey={a.key} name={a.label} fill={a.color} radius={[6, 6, 0, 0]} />
+                    ))}
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
@@ -1563,9 +1639,14 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   <div className="flex flex-col gap-2">
                     {stats.staffLeaderboard.map((s, i) => (
                       <div key={s.name} className="border-b border-beige pb-2 last:border-0">
+                        {!s.ranked && (i === 0 || stats.staffLeaderboard[i - 1].ranked) && (
+                          <p className="text-xs font-semibold text-brown-light font-body mb-1.5">
+                            Too few ratings to rank (under {MIN_RATINGS_TO_RANK})
+                          </p>
+                        )}
                         <div className="flex justify-between items-center">
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-heading text-orange w-5">#{i + 1}</span>
+                            <span className="text-xs font-heading text-orange w-5">{s.ranked ? `#${i + 1}` : '–'}</span>
                             <a href={`/dashboard/feedback?staff=${encodeURIComponent(s.name)}`} className="font-body text-sm text-brown underline decoration-dotted hover:text-orange transition">{s.name}</a>
                           </div>
                           <div className="text-right">
