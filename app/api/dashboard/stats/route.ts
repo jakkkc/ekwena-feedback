@@ -1,6 +1,8 @@
 import { areaAverages, rankStaff, starSpread, ATTENTION_LIMIT, BEST_LIMIT, COMMENTS_LIMIT, COMPARE_MIN } from '@/lib/areaStats'
 import { computeDrivers } from '@/lib/drivers'
 import { contactKey } from '@/lib/contact'
+import { countThemes } from '@/lib/themes'
+import { OUTLET_LABELS } from '@/lib/venues'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
@@ -386,6 +388,25 @@ export async function GET(req: NextRequest) {
     .slice(0, ATTENTION_LIMIT)
     .map(toAttentionItem)
 
+  // --- Comment themes (unhappy follows the Needs Attention rules) ---
+  const themeCounts = countThemes(filtered, (f) => isFlagged(f, cfg))
+  const placeNames: Record<string, string> = { cottages: 'Cottages', tuuti: 'Tuuti', ...OUTLET_LABELS }
+  const commentThemes = {
+    ...themeCounts,
+    themes: themeCounts.themes.map((t) => ({
+      ...t,
+      latest: t.latest.map((f) => ({
+        id: f.id,
+        place: [f.branch, f.outlet].filter((v): v is string => !!v).map((v) => placeNames[v] || v).join(' · '),
+        comment: f.comment as string,
+        rating: Math.round(allCategoriesOverallOf(f) * 10) / 10,
+        npsScore: f.nps_score,
+        unhappy: isFlagged(f, cfg),
+        createdAt: f.created_at,
+      })),
+    })),
+  }
+
   // --- Guest contact list + repeat guest detection ---
   const guestRows = filtered.filter((f) => f.guest_name || f.guest_phone)
   const contactCounts: Record<string, number> = {}
@@ -491,6 +512,7 @@ export async function GET(req: NextRequest) {
     byWeekday,
     byHour,
     comparisonLines,
+    commentThemes,
     bestFeedback,
     bestFeedbackCount: bestRows.length,
     resolvedAttention,

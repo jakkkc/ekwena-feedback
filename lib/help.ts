@@ -7,6 +7,7 @@ import {
 } from '@/lib/areaStats'
 import { DRIVER_MIN_AREA, DRIVER_MIN_PAIRS, MIN_LINK } from '@/lib/drivers'
 import { MAX_AREAS } from '@/lib/palette'
+import { THEME_SHOW } from '@/lib/themes'
 
 export type HelpEntry = {
   title: string
@@ -172,6 +173,18 @@ export const HELP = {
     from: `Responses tagged with a group. ${FILTERED}`,
     how: 'Avg Rating averages seven areas (all except Wifi) for each response, then averages those. Tap a group to see its feedback.',
     careful: 'This rating uses seven areas, so it will not match Overall Avg at the top, which uses three.',
+  },
+  themes: {
+    title: 'Comment Themes',
+    shows: 'What guests write about most, and whether it is unhappy or happy guests saying it.',
+    from: `Responses with a written comment. ${FILTERED}`,
+    how:
+      'Each theme has a list of keywords in English and some Swahili; "clean" also finds "cleaning". One comment can count for several themes.\n' +
+      'Mentions is how many comments matched, compared with the period just before when dates are chosen.\n' +
+      'Unhappy or happy comes from that guest\'s scores, not the words: unhappy means the response meets your Needs Attention rules in Settings, resolved or not.\n' +
+      `Themes with the most unhappy guests come first. Tap one to read its newest ${THEME_SHOW} comments.`,
+    careful:
+      'Keyword matching is simple: it can miss misspellings and slang, and cannot tell "not clean" from "clean". An area left out of the Needs Attention rules (Wifi, by default) does not make a guest count as unhappy.',
   },
   best: {
     title: 'Best Feedback',

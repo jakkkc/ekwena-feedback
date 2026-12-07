@@ -18,6 +18,8 @@ import { MIN_FOR_AVERAGE, MIN_RATINGS_TO_RANK, RATED_AREAS } from '@/lib/areaSta
 import { HELP, HELP_LINES, type HelpEntry } from '@/lib/help'
 import { SectionTitle } from './SectionTitle'
 import { StarSpread } from './StarSpread'
+import { CommentThemes, type ThemeResult } from './CommentThemes'
+import { themeReport } from '@/lib/themes'
 import { pdfSafe } from '@/lib/pdfText'
 import { GOOD, LOW, MID, MAX_AREAS, OFF, PREVIOUS, seriesColor, toggleArea } from '@/lib/palette'
 import { DRIVER_MIN_PAIRS, driverSummary, type Drivers } from '@/lib/drivers'
@@ -109,6 +111,7 @@ type Stats = {
   groupOptions: string[]
   needsAttentionCount: number
   bestFeedbackCount: number
+  commentThemes: ThemeResult
 }
 
 
@@ -790,6 +793,26 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
           startY: y,
           head: [['Group', 'Responses', 'Avg Rating', 'NPS']],
           body: stats.groupSummary.map((g) => [pdfSafe(g.name), g.responses, `${g.avgOverall}/5`, g.nps ?? '-']),
+          margin: { left: margin, right: margin },
+          theme: 'striped',
+          styles: { font: 'helvetica', fontSize: 9, textColor: BROWN, cellPadding: 6 },
+          headStyles: { fillColor: BROWN, textColor: CREAM, fontStyle: 'bold' },
+          alternateRowStyles: { fillColor: BEIGE_LIGHT },
+        })
+        // @ts-expect-error - lastAutoTable is added to the doc instance by the plugin at runtime
+        y = doc.lastAutoTable.finalY + 20
+      }
+
+      // === COMMENT THEMES ===
+      const themes = themeReport(stats.commentThemes, prevStats?.commentThemes.themes)
+      if (themes.rows.length > 0) {
+        ensureSpace(100)
+        addSectionHeader('Comment Themes')
+        addLine(themes.summary, { size: 8.5, italic: true, color: CAPTION })
+        autoTable(doc, {
+          startY: y,
+          head: [['Theme', 'Mentions', 'Period before', 'Unhappy', 'Happy']],
+          body: themes.rows.map((t) => [t.label, t.mentions, t.before ?? '-', t.unhappy, t.mentions - t.unhappy]),
           margin: { left: margin, right: margin },
           theme: 'striped',
           styles: { font: 'helvetica', fontSize: 9, textColor: BROWN, cellPadding: 6 },
@@ -1818,6 +1841,11 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
 
             {(tab === 'comments' || printAll) && (
               <>
+            <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
+              <SectionTitle help="themes" now={rightNow} className="mb-1">Comment Themes</SectionTitle>
+              <CommentThemes result={stats.commentThemes} previous={prevStats?.commentThemes} />
+            </div>
+
             <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm border-2 border-green-600/40">
               <SectionTitle help="best" now={rightNow} className="mb-4">
                 <Sparkles size={18} className="text-green-600" /> Best Feedback
