@@ -13,7 +13,7 @@ import { ResolveButton, ResolvedList, type ResolvedItem } from './ResolveControl
 import { Tabs } from './Tabs'
 import { CompareTab } from './CompareTab'
 import { QuickDates, presetsFor } from './QuickDates'
-import { AREAS, autoGranularity, npsPoints, previousNps, previousOverall, ratingPoints, type AreaKey, type Granularity, type NpsDay, type RatedArea, type TrendDay } from '@/lib/trend'
+import { AREAS, autoGranularity, npsPoints, previousCounts, previousNps, previousOverall, ratingPoints, type AreaKey, type Granularity, type NpsDay, type RatedArea, type TrendDay } from '@/lib/trend'
 import { MIN_RATINGS_TO_RANK, RATED_AREAS } from '@/lib/areaStats'
 import { addDays, daysBetween, fmtDate, fmtDateTime, todayNairobi } from '@/lib/time'
 
@@ -911,6 +911,8 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   const trendFormatted = stats ? ratingPoints(stats.trend, granularity) : []
   const prevOverall = prevStats && stats ? previousOverall(prevStats.trend, granularity) : null
   const trendWithPrev = trendFormatted.map((p, i) => ({ ...p, previous: prevOverall ? prevOverall[i] ?? null : null }))
+  const prevCounts = prevStats && stats ? previousCounts(prevStats.trend, granularity) : null
+  const volumeData = trendFormatted.map((p, i) => ({ ...p, previousCount: prevCounts ? prevCounts[i] ?? null : null }))
   const hasPrevLine = !!prevOverall && prevOverall.some((v) => v != null)
   const prevNpsLine = prevStats && stats ? previousNps(prevStats.npsTrend, granularity) : null
   const npsTrendFormatted = (stats ? npsPoints(stats.npsTrend, granularity) : []).map((p, i) => ({
@@ -1406,10 +1408,10 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   )
                 })}
               </div>
-              {(hasPrevLine || hasPrevNps) && (
+              {(hasPrevLine || hasPrevNps || !!prevCounts) && (
                 <label className="flex items-center gap-2 text-xs text-brown-light font-body cursor-pointer">
                   <input type="checkbox" checked={showPrevLine} onChange={(e) => setShowPrevLine(e.target.checked)} />
-                  Show the previous period (dashed line) on the rating and NPS charts
+                  Show the previous period (dashed line) on the rating, volume and NPS charts
                 </label>
               )}
               {granularity === 'month' && prevStats && (
@@ -1460,14 +1462,33 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               <h2 className="font-heading text-lg text-brown mb-4 flex items-center gap-2">
                 <Activity size={18} /> Feedback Volume <span className="text-xs font-body text-brown-light">per {perWord}</span>
               </h2>
+              {prevStats && (
+                <p className="text-xs text-brown-light font-body -mt-3 mb-4">
+                  {stats.totalCount} responses. Previous period: {prevStats.totalCount}
+                  {stats.totalCount === prevStats.totalCount
+                    ? ' (no change)'
+                    : ` (${stats.totalCount > prevStats.totalCount ? '▲' : '▼'} ${Math.abs(stats.totalCount - prevStats.totalCount)})`}
+                </p>
+              )}
               <ResponsiveContainer width="100%" height={200}>
-                <BarChart data={trendWithPrev}>
+                <ComposedChart data={volumeData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
                   <XAxis dataKey="label" stroke="#5D4037" fontSize={11} />
                   <YAxis allowDecimals={false} stroke="#5D4037" fontSize={12} />
                   <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
                   <Bar dataKey="count" name="Responses" fill="#D68A52" radius={[6, 6, 0, 0]} />
-                </BarChart>
+                  {!!prevCounts && showPrevLine && (
+                    <Line
+                      type="monotone"
+                      dataKey="previousCount"
+                      name="Previous period"
+                      stroke="#9E9087"
+                      strokeWidth={2}
+                      strokeDasharray="5 4"
+                      dot={false}
+                    />
+                  )}
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
 

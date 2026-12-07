@@ -100,6 +100,12 @@ export function previousNps(prev: NpsDay[] | undefined, g: Granularity): (number
   return npsPoints(prev, g).map((p) => p.score)
 }
 
+// The previous period's response counts, matched by position in the same way.
+export function previousCounts(prev: TrendDay[] | undefined, g: Granularity): number[] | null {
+  if (!prev || g === 'month') return null
+  return ratingPoints(prev, g).map((p) => p.count)
+}
+
 // The previous period's overall line, matched to the current points by position
 // (first day with first day, first week with first week). Months do not line up, so no line there.
 export function previousOverall(prev: TrendDay[] | undefined, g: Granularity): (number | null)[] | null {
