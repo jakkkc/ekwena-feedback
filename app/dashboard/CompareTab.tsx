@@ -9,6 +9,8 @@ import { QuickDates } from './QuickDates'
 import { staffOf, staffKey } from '@/lib/staffNames'
 import { isFlagged, type AttentionRules } from '@/lib/attention'
 import { useAttentionRules } from './useAttentionRules'
+import { SectionTitle } from './SectionTitle'
+import { LOW_SAMPLE } from '@/lib/areaStats'
 import { addDays, endOfDay, firstOfMonth, fmtDateTime, hourOf, lastOfPreviousMonth, startOfDay, todayNairobi, weekdayOf } from '@/lib/time'
 
 type Row = {
@@ -82,7 +84,6 @@ const DAYTYPES: Opt[] = [
 
 const BL = BRANCH_LABELS as unknown as Record<string, string>
 const OL = OUTLET_LABELS as unknown as Record<string, string>
-const LOW_SAMPLE = 10
 
 // All dates are Nairobi calendar days.
 function daypartOf(d: Date) {
@@ -405,7 +406,7 @@ export function CompareTab() {
       <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm flex flex-col gap-4">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
-            <h2 className="font-heading text-lg text-brown">Compare</h2>
+            <SectionTitle help="compare">Compare</SectionTitle>
             <p className="text-xs text-brown-light font-body">Pick what to compare, then choose the two sides.</p>
           </div>
           <button

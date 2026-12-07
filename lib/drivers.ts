@@ -4,8 +4,8 @@ import { FIELDS, RATED_AREAS, type RatingRow } from '@/lib/areaStats'
 import type { RatedArea } from '@/lib/trend'
 
 export const DRIVER_MIN_PAIRS = 30 // responses with both a rating and a recommend score
-const DRIVER_MIN_AREA = 10 // answers an area needs before it is listed
-const MIN_LINK = 0.1 // weaker links than this are not worth acting on
+export const DRIVER_MIN_AREA = 10 // answers an area needs before it is listed
+export const MIN_LINK = 0.1 // weaker links than this are not worth acting on
 
 export type Driver = {
   key: RatedArea

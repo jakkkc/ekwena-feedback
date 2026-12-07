@@ -1,4 +1,4 @@
-import { areaAverages, rankStaff, starSpread } from '@/lib/areaStats'
+import { areaAverages, rankStaff, starSpread, ATTENTION_LIMIT, BEST_LIMIT, COMMENTS_LIMIT, COMPARE_MIN } from '@/lib/areaStats'
 import { computeDrivers } from '@/lib/drivers'
 import { contactKey } from '@/lib/contact'
 import { NextRequest, NextResponse } from 'next/server'
@@ -216,7 +216,7 @@ export async function GET(req: NextRequest) {
   // --- Recent comments ---
   const recentComments = filtered
     .filter((f) => f.comment && f.comment.trim().length > 0)
-    .slice(0, 10)
+    .slice(0, COMMENTS_LIMIT)
     .map((f) => ({
       id: f.id,
       branch: f.branch,
@@ -267,7 +267,7 @@ export async function GET(req: NextRequest) {
       return ratings.every((r) => r >= 4)
     })
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-    .slice(0, 20)
+    .slice(0, BEST_LIMIT)
     .map((f) => ({
       id: f.id,
       branch: f.branch,
@@ -377,12 +377,12 @@ export async function GET(req: NextRequest) {
     })
   const needsAttention = flaggedRows
     .filter((f) => !f.resolved_at)
-    .slice(0, 20)
+    .slice(0, ATTENTION_LIMIT)
     .map(toAttentionItem)
   const resolvedAttention = flaggedRows
     .filter((f) => f.resolved_at)
     .sort((a, b) => (b.resolved_at || '').localeCompare(a.resolved_at || ''))
-    .slice(0, 20)
+    .slice(0, ATTENTION_LIMIT)
     .map(toAttentionItem)
 
   // --- Guest contact list + repeat guest detection ---
@@ -418,7 +418,6 @@ export async function GET(req: NextRequest) {
   }).filter((o) => o.count > 0)
 
   // --- Summary comparison lines (only when both sides have enough responses) ---
-  const COMPARE_MIN = 10
   const pooled = (rows: FeedbackRow[]) => {
     const v: number[] = []
     rows.forEach((f) => {

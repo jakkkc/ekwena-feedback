@@ -44,6 +44,14 @@ export function starSpread(rows: RatingRow[]) {
 // Staff with only a few ratings are not ranked: one 5-star response says very little.
 export const MIN_RATINGS_TO_RANK = 5
 
+// Other fixed limits. The help text (lib/help.ts) quotes them.
+export const COMPARE_MIN = 10 // responses each side needs for a comparison line
+export const MIN_FOR_AVERAGE = 5 // responses before Busy times draws a rating
+export const LOW_SAMPLE = 10 // Compare warns below this
+export const BEST_LIMIT = 20
+export const ATTENTION_LIMIT = 20
+export const COMMENTS_LIMIT = 10
+
 export function rankStaff<T extends { avgOverall: number; count: number }>(staff: T[]): (T & { ranked: boolean })[] {
   return staff
     .map((s) => ({ ...s, ranked: s.count >= MIN_RATINGS_TO_RANK }))

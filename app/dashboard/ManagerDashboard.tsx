@@ -14,7 +14,9 @@ import { Tabs } from './Tabs'
 import { CompareTab } from './CompareTab'
 import { QuickDates, presetsFor } from './QuickDates'
 import { AREAS, autoGranularity, npsPoints, previousCounts, previousNps, previousOverall, ratingPoints, type AreaKey, type Granularity, type NpsDay, type RatedArea, type TrendDay } from '@/lib/trend'
-import { MIN_RATINGS_TO_RANK, RATED_AREAS } from '@/lib/areaStats'
+import { MIN_FOR_AVERAGE, MIN_RATINGS_TO_RANK, RATED_AREAS } from '@/lib/areaStats'
+import { HELP, HELP_LINES, type HelpEntry } from '@/lib/help'
+import { SectionTitle } from './SectionTitle'
 import { GOOD, LOW, MID, MAX_AREAS, OFF, PREVIOUS, seriesColor, toggleArea } from '@/lib/palette'
 import { DRIVER_MIN_PAIRS, driverSummary, type Drivers } from '@/lib/drivers'
 import { addDays, daysBetween, fmtDate, fmtDateTime, todayNairobi } from '@/lib/time'
@@ -225,6 +227,10 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
     (matchedPreset ? matchedPreset.label : customActive ? `${startDate || 'start'} to ${endDate || 'today'}` : 'All time') +
     (branchFilter !== 'all' ? ` · ${BRANCH_NAMES[branchFilter]}` : '') +
     (outletFilter !== 'all' ? ` · ${OUTLET_NAMES[outletFilter] || outletFilter}` : '')
+  // The "Right now" line in each section's explanation.
+  const rightNow = stats
+    ? `${stats.totalCount} ${stats.totalCount === 1 ? 'response' : 'responses'} · ${periodLabel}${groupFilter !== 'all' ? ` · ${groupFilter}` : ''}`
+    : undefined
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   // Which quick-date chip is on ("today", "week"...), so it can be recalculated on the next visit.
@@ -393,13 +399,14 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
       }
 
       function addLine(text: string, opts?: { bold?: boolean; italic?: boolean; size?: number; color?: string }) {
-        ensureSpace(16)
         doc.setFont('helvetica', opts?.italic ? 'italic' : opts?.bold ? 'bold' : 'normal')
         doc.setFontSize(opts?.size || 10)
-        doc.setTextColor(opts?.color || BROWN_LIGHT)
         const lines = doc.splitTextToSize(text, contentWidth)
+        const height = lines.length * (opts?.size ? opts.size * 1.35 : 14)
+        ensureSpace(height)
+        doc.setTextColor(opts?.color || BROWN_LIGHT)
         doc.text(lines, margin, y)
-        y += lines.length * (opts?.size ? opts.size * 1.35 : 14)
+        y += height
       }
 
       function addStatCards(cards: { label: string; value: string }[]) {
@@ -898,6 +905,17 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
         })
       }
 
+      // === HOW THE NUMBERS ARE WORKED OUT ===
+      doc.addPage()
+      y = margin
+      addSectionHeader('How these numbers are worked out')
+      Object.values(HELP as Record<string, HelpEntry>).forEach((entry) => {
+        ensureSpace(60) // keep a title with the start of its text
+        addLine(entry.title, { bold: true, size: 10, color: BROWN })
+        HELP_LINES.forEach(([label, key]) => addLine(`${label}: ${entry[key]}`, { size: 8.5 }))
+        y += 8
+      })
+
       // === PAGE CHROME (skip cover page) ===
       const pageCount = doc.getNumberOfPages()
       for (let i = 2; i <= pageCount; i++) {
@@ -935,7 +953,6 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   const npsChange = stats?.nps.score != null && prevScore != null ? stats.nps.score - prevScore : null
   const perWord = granularity === 'day' ? 'day' : granularity
   // Busy times. An average from only a few responses is not trustworthy, so it is left off the line.
-  const MIN_FOR_AVERAGE = 5
   const weekdayData = (stats?.byWeekday ?? []).map((d) => ({
     ...d,
     avg: d.count >= MIN_FOR_AVERAGE ? d.avgOverall : null,
@@ -1140,6 +1157,8 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               {stats.needsAttentionCount > 0 ? `, ${stats.needsAttentionCount} need attention` : ', nothing needs attention'}.
             </p>
 
+            <div className="flex flex-col gap-3">
+            <SectionTitle help="cards" now={rightNow}>Headline numbers</SectionTitle>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               <StatCard icon={<MessageSquare size={20} />} label="Total Feedback" value={stats.totalCount} href={feedbackLink()} delta={dlt(stats.totalCount, prevStats?.totalCount)} />
               <StatCard icon={<Star size={20} />} label="Overall Avg" value={stats.avgOverall || '—'} onClick={() => goToTab('trends')} delta={dlt(stats.avgOverall || null, prevStats?.avgOverall || null)} />
@@ -1159,9 +1178,10 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               />
               <StatCard icon={<Users2 size={20} />} label="Repeat Guests" value={stats.repeatGuestCount} onClick={() => goToTab('people')} delta={dlt(stats.repeatGuestCount, prevStats?.repeatGuestCount)} />
             </div>
+            </div>
 
             <div className="flex flex-col gap-3">
-              <h2 className="font-heading text-lg text-brown">Average rating by area</h2>
+              <SectionTitle help="areas" now={rightNow}>Average rating by area</SectionTitle>
   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <StatCard icon={<Star size={18} />} label="Hostess Reception" value={stats.avgHostess || '—'} href={feedbackLink({ cat: 'hostess' })} />
                 <StatCard icon={<Star size={18} />} label="Beverage Quality" value={stats.avgBeverage || '—'} href={feedbackLink({ cat: 'beverage' })} />
@@ -1190,6 +1210,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
 
             {stats.comparisonLines.length > 0 && (
               <div className="bg-cream rounded-2xl p-4 shadow-sm flex flex-col gap-1.5">
+                <SectionTitle help="splits" now={rightNow}>Guest and collection comparisons</SectionTitle>
                 {stats.comparisonLines.map((l) => (
                   <p key={l.key} className="font-body text-sm text-brown">
                     <span className="font-semibold">{l.aLabel}</span> average{' '}
@@ -1209,7 +1230,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             )}
 
             <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-              <h2 className="font-heading text-lg text-brown mb-1">Spread of stars</h2>
+              <SectionTitle help="stars" now={rightNow} className="mb-1">Spread of stars</SectionTitle>
               <p className="text-xs text-brown-light font-body mb-4">
                 How many ratings in each area were low, middling or good.
               </p>
@@ -1281,7 +1302,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             </div>
 
             <div ref={branchComparisonRef} className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-              <h2 className="font-heading text-lg text-brown mb-4">Branch Comparison</h2>
+              <SectionTitle help="branches" now={rightNow} className="mb-4">Branch Comparison</SectionTitle>
               {branchComparisonFormatted && branchComparisonFormatted.length > 0 ? (
                 <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={branchComparisonFormatted}>
@@ -1301,7 +1322,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             </div>
 
             <div ref={outletComparisonRef} className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-              <h2 className="font-heading text-lg text-brown mb-4">Outlet Comparison</h2>
+              <SectionTitle help="outlets" now={rightNow} className="mb-4">Outlet Comparison</SectionTitle>
               {outletComparisonFormatted && outletComparisonFormatted.length > 0 ? (
                 <ResponsiveContainer width="100%" height={240}>
                   <BarChart data={outletComparisonFormatted}>
@@ -1323,6 +1344,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             <details className="bg-brown rounded-2xl p-5 md:p-6 shadow-sm text-cream">
               <summary className="cursor-pointer font-heading text-lg">All-Time Overall Experience <span className="text-xs font-body text-beige-light/80">(tap to open)</span></summary>
               <div className="mt-1">
+              <SectionTitle help="allTime" titleClass="text-xs font-body text-beige-light/80">How this score is worked out</SectionTitle>
               <p className="text-xs text-beige-light/80 font-body mb-4">
                 Combines all 7 rating categories, across every submission ever received. Not affected by the filters above.
               </p>
@@ -1433,9 +1455,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             </div>
 
             <div ref={ratingTrendRef} className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-              <h2 className="font-heading text-lg text-brown mb-4 flex items-center gap-2">
+              <SectionTitle help="ratingTrend" now={rightNow} className="mb-4">
                 <TrendingUp size={18} /> Rating Trend
-              </h2>
+              </SectionTitle>
               <ResponsiveContainer width="100%" height={260}>
                 <LineChart data={trendWithPrev}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
@@ -1472,9 +1494,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             </div>
 
             <div ref={feedbackVolumeRef} className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-              <h2 className="font-heading text-lg text-brown mb-4 flex items-center gap-2">
+              <SectionTitle help="volume" now={rightNow} className="mb-4">
                 <Activity size={18} /> Feedback Volume <span className="text-xs font-body text-brown-light">per {perWord}</span>
-              </h2>
+              </SectionTitle>
               {prevStats && (
                 <p className="text-xs text-brown-light font-body -mt-3 mb-4">
                   {stats.totalCount} responses. Previous period: {prevStats.totalCount}
@@ -1506,9 +1528,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             </div>
 
             <div ref={npsTrendRef} className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-              <h2 className="font-heading text-lg text-brown mb-1 flex items-center gap-2">
+              <SectionTitle help="npsTrend" now={rightNow} className="mb-1">
                 <ThumbsUp size={18} /> NPS Trend
-              </h2>
+              </SectionTitle>
               <p className="text-xs text-brown-light font-body mb-4">
                 {stats.nps.score != null
                   ? `Currently ${npsLabel(stats.nps.score).toLowerCase()} (${stats.nps.score})`
@@ -1548,9 +1570,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             </div>
 
             <div ref={driversRef} className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-              <h2 className="font-heading text-lg text-brown mb-1 flex items-center gap-2">
+              <SectionTitle help="drivers" now={rightNow} className="mb-1">
                 <ThumbsUp size={18} /> What Drives NPS
-              </h2>
+              </SectionTitle>
               {!stats.npsDrivers.drivers ? (
                 <p className="text-brown-light text-sm font-body">
                   Needs at least {DRIVER_MIN_PAIRS} responses with both ratings and a recommend score in this period
@@ -1600,9 +1622,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             </div>
 
             <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-              <h2 className="font-heading text-lg text-brown mb-1 flex items-center gap-2">
+              <SectionTitle help="busy" now={rightNow} className="mb-1">
                 <Activity size={18} /> Busy times
-              </h2>
+              </SectionTitle>
               {stats.totalCount === 0 ? (
                 <p className="text-brown-light text-sm font-body">No responses in this period.</p>
               ) : (
@@ -1651,9 +1673,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
 
             <div className="grid md:grid-cols-2 gap-6">
               <div ref={npsBreakdownRef} className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-                <h2 className="font-heading text-lg text-brown mb-4 flex items-center gap-2">
+                <SectionTitle help="npsBreakdown" now={rightNow} className="mb-4">
                   <ThumbsUp size={18} /> NPS Breakdown
-                </h2>
+                </SectionTitle>
                 {stats.nps.responses === 0 ? (
                   <p className="text-brown-light text-sm font-body">No NPS responses yet.</p>
                 ) : (
@@ -1712,9 +1734,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               </div>
 
               <div ref={howHeardRef} className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-                <h2 className="font-heading text-lg text-brown mb-4 flex items-center gap-2">
+                <SectionTitle help="howHeard" now={rightNow} className="mb-4">
                   <Compass size={18} /> How Guests Hear About Us
-                </h2>
+                </SectionTitle>
                 {stats.howHeard.length === 0 ? (
                   <p className="text-brown-light text-sm font-body">No data yet.</p>
                 ) : (
@@ -1738,9 +1760,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               <>
             <div className="grid md:grid-cols-2 gap-6">
               <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-                <h2 className="font-heading text-lg text-brown mb-4 flex items-center gap-2">
+                <SectionTitle help="leaderboard" now={rightNow} className="mb-4">
                   <Award size={18} /> Staff Leaderboard
-                </h2>
+                </SectionTitle>
                 {stats.staffLeaderboard.length === 0 ? (
                   <p className="text-brown-light text-sm font-body">No &quot;who served you&quot; data yet.</p>
                 ) : (
@@ -1776,7 +1798,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               </div>
 
               <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-                <h2 className="font-heading text-lg text-brown mb-4">Data Collection Volume</h2>
+                <SectionTitle help="collection" now={rightNow} className="mb-4">Data Collection Volume</SectionTitle>
                 {stats.collectionVolume.length === 0 ? (
                   <p className="text-brown-light text-sm font-body">No data yet.</p>
                 ) : (
@@ -1800,7 +1822,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               <>
             {(stats.groupSummary || []).length > 0 && (
               <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-                <h2 className="font-heading text-lg text-brown mb-4">Group Summary</h2>
+                <SectionTitle help="groups" now={rightNow} className="mb-4">Group Summary</SectionTitle>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm font-body text-brown">
                     <thead>
@@ -1835,9 +1857,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             {(tab === 'comments' || printAll) && (
               <>
             <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm border-2 border-green-600/40">
-              <h2 className="font-heading text-lg text-brown mb-4 flex items-center gap-2">
+              <SectionTitle help="best" now={rightNow} className="mb-4">
                 <Sparkles size={18} className="text-green-600" /> Best Feedback
-              </h2>
+              </SectionTitle>
               {stats.bestFeedback.length === 0 ? (
                 <p className="text-brown-light text-sm font-body">No standout 4-5 star reviews yet.</p>
               ) : (
@@ -1889,9 +1911,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             </div>
 
             <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm border-2 border-orange/40">
-              <h2 className="font-heading text-lg text-brown mb-4 flex items-center gap-2">
+              <SectionTitle help="attention" now={rightNow} className="mb-4">
                 <AlertTriangle size={18} className="text-orange" /> Needs Attention
-              </h2>
+              </SectionTitle>
               {stats.needsAttention.length === 0 ? (
                 <p className="text-brown-light text-sm font-body">Nothing flagged - great work!</p>
               ) : (
@@ -1966,7 +1988,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             )}
 
             <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-              <h2 className="font-heading text-lg text-brown mb-4">Recent Comments</h2>
+              <SectionTitle help="comments" now={rightNow} className="mb-4">Recent Comments</SectionTitle>
               {stats.recentComments.length === 0 ? (
                 <p className="text-brown-light text-sm font-body">No comments yet.</p>
               ) : (
@@ -2003,7 +2025,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               <>
             <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
               <div className="flex justify-between items-center mb-4">
-                <h2 className="font-heading text-lg text-brown">Guest Contact List</h2>
+                <SectionTitle help="contacts" now={rightNow}>Guest Contact List</SectionTitle>
                 <button
                   onClick={() => downloadCSV(stats.guestList)}
                   disabled={stats.guestList.length === 0}
