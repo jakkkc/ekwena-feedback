@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  LineChart, Line, Legend, PieChart, Pie, Cell,
+  LineChart, Line, Legend, PieChart, Pie, Cell, ComposedChart,
 } from 'recharts'
 import {
   Star, MessageSquare, Users2, TrendingUp, ThumbsUp,
@@ -54,6 +54,8 @@ type Stats = {
   branchComparison: { branch: string; avgFood: number; avgService: number; avgAmbiance: number; count: number }[]
   outletComparison: { outlet: string; avgFood: number; avgService: number; avgAmbiance: number; count: number }[]
   trend: TrendDay[]
+  byWeekday: { label: string; count: number; avgOverall: number | null }[]
+  byHour: { hour: number; count: number; avgOverall: number | null }[]
   recentComments: {
     id: string; branch: string; outlet: string | null; guestName: string | null; comment: string
     foodRating: number; serviceRating: number; ambianceRating: number; servedBy: string | null; createdAt: string
@@ -908,6 +910,23 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   const hasPrevLine = !!prevOverall && prevOverall.some((v) => v != null)
   const npsTrendFormatted = stats ? npsPoints(stats.npsTrend, granularity) : []
   const perWord = granularity === 'day' ? 'day' : granularity
+  // Busy times. An average from only a few responses is not trustworthy, so it is left off the line.
+  const MIN_FOR_AVERAGE = 5
+  const weekdayData = (stats?.byWeekday ?? []).map((d) => ({
+    ...d,
+    avg: d.count >= MIN_FOR_AVERAGE ? d.avgOverall : null,
+  }))
+  const hourRows = stats?.byHour ?? []
+  const firstHour = hourRows.findIndex((h) => h.count > 0)
+  const lastHour = hourRows.reduce((last, h, i) => (h.count > 0 ? i : last), -1)
+  const hourData = (firstHour === -1 ? [] : hourRows.slice(firstHour, lastHour + 1)).map((h) => ({
+    ...h,
+    label: `${String(h.hour).padStart(2, '0')}:00`,
+    avg: h.count >= MIN_FOR_AVERAGE ? h.avgOverall : null,
+  }))
+  const busiestDay = weekdayData.reduce((best, d) => (d.count > (best?.count ?? 0) ? d : best), null as (typeof weekdayData)[number] | null)
+  const busiestHour = hourData.reduce((best, h) => (h.count > (best?.count ?? 0) ? h : best), null as (typeof hourData)[number] | null)
+  const bestDay = weekdayData.reduce((best, d) => (d.avg != null && d.avg > (best?.avg ?? 0) ? d : best), null as (typeof weekdayData)[number] | null)
   const shownAreas = AREAS.filter((a) => trendAreas.includes(a.key))
 
   const branchComparisonFormatted = stats?.branchComparison.map((b) => ({
@@ -1394,6 +1413,56 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   />
                 </LineChart>
               </ResponsiveContainer>
+            </div>
+
+            <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
+              <h2 className="font-heading text-lg text-brown mb-1 flex items-center gap-2">
+                <Activity size={18} /> Busy times
+              </h2>
+              {stats.totalCount === 0 ? (
+                <p className="text-brown-light text-sm font-body">No responses in this period.</p>
+              ) : (
+                <>
+                  <p className="text-xs text-brown-light font-body mb-4">
+                    {busiestDay && `Most responses on ${busiestDay.label} (${busiestDay.count}).`}
+                    {busiestHour && ` Busiest hour: ${busiestHour.label} (${busiestHour.count}).`}
+                    {bestDay && ` Best rated day: ${bestDay.label} (${bestDay.avg}).`}
+                    {` The rating line only appears where there are at least ${MIN_FOR_AVERAGE} responses.`}
+                  </p>
+                  <div className="grid md:grid-cols-2 gap-6">
+                    <div>
+                      <p className="text-sm font-semibold text-brown font-body mb-2">By day of the week</p>
+                      <ResponsiveContainer width="100%" height={220}>
+                        <ComposedChart data={weekdayData}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
+                          <XAxis dataKey="label" stroke="#5D4037" fontSize={11} />
+                          <YAxis yAxisId="n" allowDecimals={false} stroke="#5D4037" fontSize={12} />
+                          <YAxis yAxisId="r" orientation="right" domain={[0, 5]} stroke="#BF6B34" fontSize={12} />
+                          <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
+                          <Legend wrapperStyle={{ fontSize: 12 }} />
+                          <Bar yAxisId="n" dataKey="count" name="Responses" fill="#D68A52" radius={[6, 6, 0, 0]} />
+                          <Line yAxisId="r" type="monotone" dataKey="avg" name="Avg rating" stroke="#3E2723" strokeWidth={2} dot={{ r: 3 }} connectNulls />
+                        </ComposedChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-brown font-body mb-2">By hour of the day</p>
+                      <ResponsiveContainer width="100%" height={220}>
+                        <ComposedChart data={hourData}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
+                          <XAxis dataKey="label" stroke="#5D4037" fontSize={11} />
+                          <YAxis yAxisId="n" allowDecimals={false} stroke="#5D4037" fontSize={12} />
+                          <YAxis yAxisId="r" orientation="right" domain={[0, 5]} stroke="#BF6B34" fontSize={12} />
+                          <Tooltip contentStyle={{ fontFamily: 'var(--font-body)', borderRadius: 12 }} />
+                          <Legend wrapperStyle={{ fontSize: 12 }} />
+                          <Bar yAxisId="n" dataKey="count" name="Responses" fill="#D68A52" radius={[6, 6, 0, 0]} />
+                          <Line yAxisId="r" type="monotone" dataKey="avg" name="Avg rating" stroke="#3E2723" strokeWidth={2} dot={{ r: 3 }} connectNulls />
+                        </ComposedChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="grid md:grid-cols-2 gap-6">

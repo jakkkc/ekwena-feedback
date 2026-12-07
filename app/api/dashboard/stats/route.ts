@@ -6,7 +6,7 @@ import { getSettings } from '@/lib/settings'
 import { fetchAll } from '@/lib/fetchAll'
 import { staffOf, canonicalise } from '@/lib/staffNames'
 import { isFlagged } from '@/lib/attention'
-import { addDays, dayOf, isDay, todayNairobi } from '@/lib/time'
+import { addDays, dayOf, hourOf, isDay, todayNairobi, weekdayOf } from '@/lib/time'
 
 type FeedbackRow = {
   id: string
@@ -476,7 +476,20 @@ export async function GET(req: NextRequest) {
     new Set(all.filter(matchesBranch).map((f) => f.group_name).filter((g): g is string => !!g))
   ).sort()
 
+  // --- Busy times: responses and average rating by day of the week and hour of the day (Nairobi) ---
+  const WEEKDAYS: [number, string][] = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']]
+  const byWeekday = WEEKDAYS.map(([n, label]) => {
+    const rows = filtered.filter((f) => weekdayOf(f.created_at) === n)
+    return { label, count: rows.length, avgOverall: rows.length ? average(rows.map(overallOf)) : null }
+  })
+  const byHour = Array.from({ length: 24 }, (_, h) => {
+    const rows = filtered.filter((f) => hourOf(f.created_at) === h)
+    return { hour: h, count: rows.length, avgOverall: rows.length ? average(rows.map(overallOf)) : null }
+  })
+
   return NextResponse.json({
+    byWeekday,
+    byHour,
     comparisonLines,
     bestFeedback,
     resolvedAttention,
