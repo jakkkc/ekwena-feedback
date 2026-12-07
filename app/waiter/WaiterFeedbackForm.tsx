@@ -232,6 +232,11 @@ export function WaiterFeedbackForm({
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' })
+    // Forget the saved copy of this page so the next person to use the tablet starts clean.
+    try {
+      const keys = await caches.keys()
+      await Promise.all(keys.filter((k) => k.startsWith('ekwena-pages')).map((k) => caches.delete(k)))
+    } catch {}
     router.push('/login')
   }
 
