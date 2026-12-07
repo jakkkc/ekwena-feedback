@@ -173,11 +173,10 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   const [customOpen, setCustomOpen] = useState(false)
   const [restored, setRestored] = useState(false)
   const [printAll, setPrintAll] = useState(false)
-  const [compareOn, setCompareOn] = useState(false)
   const [prevStats, setPrevStats] = useState<Stats | null>(null)
 
   function dlt(cur: number | null | undefined, prev: number | null | undefined, unit = '', better: 'high' | 'low' = 'high') {
-    if (!compareOn || !prevStats || cur == null || prev == null) return undefined
+    if (!prevStats || cur == null || prev == null) return undefined
     const d = Math.round((cur - prev) * 10) / 10
     if (d === 0) return { text: 'no change', good: null as boolean | null }
     const up = d > 0
@@ -262,7 +261,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
 
   // The period of equal length straight before the chosen dates
   useEffect(() => {
-    if (!restored || !compareOn || !startDate || !endDate) {
+    if (!restored || !startDate || !endDate) {
       setPrevStats(null)
       return
     }
@@ -281,7 +280,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
       .then((d) => { if (!cancelled) setPrevStats(d) })
       .catch(() => { if (!cancelled) setPrevStats(null) })
     return () => { cancelled = true }
-  }, [restored, compareOn, startDate, endDate, branchFilter, outletFilter, groupFilter])
+  }, [restored, startDate, endDate, branchFilter, outletFilter, groupFilter])
 
   useEffect(() => {
     try {
@@ -1065,11 +1064,6 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             )}
           </div>
           )}
-          <label className="flex items-center gap-2 text-xs text-brown-light font-body cursor-pointer">
-            <input type="checkbox" checked={compareOn} onChange={(e) => setCompareOn(e.target.checked)} />
-            Compare with the previous period
-            {compareOn && !(startDate && endDate) && <span className="text-orange">(pick a From and To date)</span>}
-          </label>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
             <a
               href="/dashboard/feedback"
