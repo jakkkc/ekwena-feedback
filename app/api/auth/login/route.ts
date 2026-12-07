@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { createServiceClient } from '@/lib/supabase/server'
 import { createSessionToken, SESSION_COOKIE_NAME } from '@/lib/session'
+import { isBranch, isOutlet } from '@/lib/venues'
+import { staffKey } from '@/lib/staffNames'
 import { clearFailedLogins, loginClientHash, lockoutMinutes, recordFailedLogin } from '@/lib/loginLimit'
 
 export async function POST(req: NextRequest) {
@@ -49,13 +51,30 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ needsDetails: true, role: 'waiter' })
   }
 
+  let collector: string | null = null
+  if (matched.role === 'waiter') {
+    if (!isBranch(matched.branch)) {
+      return NextResponse.json({ error: 'This login has no branch set. Ask a manager to fix it.' }, { status: 400 })
+    }
+    if (!isOutlet(outlet)) {
+      return NextResponse.json({ error: 'Please pick a valid outlet' }, { status: 400 })
+    }
+    // The collector must be someone on the active roster; use the roster's spelling.
+    const { data: roster } = await supabase.from('roster').select('name').eq('active', true)
+    const wanted = typeof collectedBy === 'string' ? staffKey(collectedBy) : ''
+    collector = (roster || []).find((r: { name: string }) => staffKey(r.name) === wanted)?.name ?? null
+    if (!collector) {
+      return NextResponse.json({ error: 'Please pick your name from the list' }, { status: 400 })
+    }
+  }
+
   const token = await createSessionToken({
     staffId: matched.id,
     name: matched.name,
     role: matched.role,
     branch: matched.branch,
     outlet: matched.role === 'waiter' ? outlet : null,
-    collectedBy: matched.role === 'waiter' ? collectedBy : null,
+    collectedBy: collector,
   })
 
   const response = NextResponse.json({
