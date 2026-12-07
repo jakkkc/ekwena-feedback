@@ -13,7 +13,7 @@ import { ResolveButton, ResolvedList, type ResolvedItem } from './ResolveControl
 import { Tabs } from './Tabs'
 import { CompareTab } from './CompareTab'
 import { QuickDates, presetsFor } from './QuickDates'
-import { AREAS, autoGranularity, npsPoints, previousOverall, ratingPoints, type AreaKey, type Granularity, type NpsDay, type RatedArea, type TrendDay } from '@/lib/trend'
+import { AREAS, autoGranularity, npsPoints, previousNps, previousOverall, ratingPoints, type AreaKey, type Granularity, type NpsDay, type RatedArea, type TrendDay } from '@/lib/trend'
 import { MIN_RATINGS_TO_RANK, RATED_AREAS } from '@/lib/areaStats'
 import { addDays, daysBetween, fmtDate, fmtDateTime, todayNairobi } from '@/lib/time'
 
@@ -912,7 +912,15 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   const prevOverall = prevStats && stats ? previousOverall(prevStats.trend, granularity) : null
   const trendWithPrev = trendFormatted.map((p, i) => ({ ...p, previous: prevOverall ? prevOverall[i] ?? null : null }))
   const hasPrevLine = !!prevOverall && prevOverall.some((v) => v != null)
-  const npsTrendFormatted = stats ? npsPoints(stats.npsTrend, granularity) : []
+  const prevNpsLine = prevStats && stats ? previousNps(prevStats.npsTrend, granularity) : null
+  const npsTrendFormatted = (stats ? npsPoints(stats.npsTrend, granularity) : []).map((p, i) => ({
+    ...p,
+    previous: prevNpsLine ? prevNpsLine[i] ?? null : null,
+  }))
+  const hasPrevNps = !!prevNpsLine && prevNpsLine.some((v) => v != null)
+  // Whole-period NPS against the period before, e.g. "Previous period: 35 (▲ 7)".
+  const prevScore = prevStats?.nps.score
+  const npsChange = stats?.nps.score != null && prevScore != null ? stats.nps.score - prevScore : null
   const perWord = granularity === 'day' ? 'day' : granularity
   // Busy times. An average from only a few responses is not trustworthy, so it is left off the line.
   const MIN_FOR_AVERAGE = 5
@@ -1398,14 +1406,14 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                   )
                 })}
               </div>
-              {hasPrevLine && (
+              {(hasPrevLine || hasPrevNps) && (
                 <label className="flex items-center gap-2 text-xs text-brown-light font-body cursor-pointer">
                   <input type="checkbox" checked={showPrevLine} onChange={(e) => setShowPrevLine(e.target.checked)} />
-                  Show the previous period (dashed line, overall rating)
+                  Show the previous period (dashed line) on the rating and NPS charts
                 </label>
               )}
               {granularity === 'month' && prevStats && (
-                <p className="text-xs text-brown-light font-body">The previous-period line is not drawn for months, because months do not line up.</p>
+                <p className="text-xs text-brown-light font-body">Previous-period lines are not drawn for months, because months do not line up.</p>
               )}
             </div>
 
@@ -1471,6 +1479,8 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                 {stats.nps.score != null
                   ? `Currently ${npsLabel(stats.nps.score).toLowerCase()} (${stats.nps.score})`
                   : 'Not enough NPS responses yet'}
+                {npsChange != null &&
+                  `. Previous period: ${prevScore} (${npsChange === 0 ? 'no change' : `${npsChange > 0 ? '▲' : '▼'} ${Math.abs(npsChange)}`})`}
               </p>
               <ResponsiveContainer width="100%" height={200}>
                 <LineChart data={npsTrendFormatted}>
@@ -1487,6 +1497,18 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
                     dot={{ fill: '#3E2723', r: 3 }}
                     connectNulls
                   />
+                  {hasPrevNps && showPrevLine && (
+                    <Line
+                      type="monotone"
+                      dataKey="previous"
+                      name="Previous period"
+                      stroke="#9E9087"
+                      strokeWidth={2}
+                      strokeDasharray="5 4"
+                      dot={false}
+                      connectNulls
+                    />
+                  )}
                 </LineChart>
               </ResponsiveContainer>
             </div>

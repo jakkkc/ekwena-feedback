@@ -94,6 +94,12 @@ export function npsPoints(days: NpsDay[], g: Granularity) {
   })
 }
 
+// The previous period's NPS line, matched by position in the same way.
+export function previousNps(prev: NpsDay[] | undefined, g: Granularity): (number | null)[] | null {
+  if (!prev || g === 'month') return null
+  return npsPoints(prev, g).map((p) => p.score)
+}
+
 // The previous period's overall line, matched to the current points by position
 // (first day with first day, first week with first week). Months do not line up, so no line there.
 export function previousOverall(prev: TrendDay[] | undefined, g: Granularity): (number | null)[] | null {
