@@ -302,7 +302,7 @@ export function WaiterFeedbackForm({
         </div>
       </div>
 
-      <OfflineQueueBar scope={scope} />
+      <OfflineQueueBar scope={scope} groupOptions={groupOptions} />
 
       <Logo size={80} />
 

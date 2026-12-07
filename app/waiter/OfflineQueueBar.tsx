@@ -10,7 +10,7 @@ import {
   type QueuedItem,
 } from '@/lib/offlineQueue'
 
-export function OfflineQueueBar({ scope }: { scope: string }) {
+export function OfflineQueueBar({ scope, groupOptions = [] }: { scope: string; groupOptions?: string[] }) {
   const [items, setItems] = useState<QueuedItem[]>([])
   const [sending, setSending] = useState(false)
   const [authNeeded, setAuthNeeded] = useState(false)
@@ -46,14 +46,26 @@ export function OfflineQueueBar({ scope }: { scope: string }) {
 
   if (items.length === 0) return null
 
+  // What can be corrected on the tablet: the group for conference responses, the bill number
+  // for the rest. Anything else (for example a rating the server rejected) can only be discarded.
+  function fixKind(item: QueuedItem): 'group' | 'bill' | 'none' {
+    if (typeof item.payload.group_name === 'string') {
+      return /group|bill/i.test(item.error || '') ? 'group' : 'none'
+    }
+    return /bill/i.test(item.error || '') ? 'bill' : 'none'
+  }
+
   function fixAndResend(item: QueuedItem) {
-    const bill = (fixes[item.id] ?? String(item.payload.bill_number ?? '')).replace(/\D/g, '')
-    if (!bill) return
-    updateItem(item.id, {
-      payload: { ...item.payload, bill_number: bill },
-      status: 'pending',
-      error: undefined,
-    })
+    const kind = fixKind(item)
+    if (kind === 'group') {
+      const group = (fixes[item.id] ?? String(item.payload.group_name ?? '')).trim()
+      if (!group) return
+      updateItem(item.id, { payload: { ...item.payload, group_name: group }, status: 'pending', error: undefined })
+    } else {
+      const bill = (fixes[item.id] ?? String(item.payload.bill_number ?? '')).replace(/\D/g, '')
+      if (!bill) return
+      updateItem(item.id, { payload: { ...item.payload, bill_number: bill }, status: 'pending', error: undefined })
+    }
     sendNow()
   }
 
@@ -84,24 +96,41 @@ export function OfflineQueueBar({ scope }: { scope: string }) {
           {conflicts.map((item) => (
             <div key={item.id} className="flex flex-col gap-1.5 border-t border-red-200 pt-2">
               <p className="text-xs font-body text-red-800">{item.error}</p>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={20}
-                  value={fixes[item.id] ?? String(item.payload.bill_number ?? '')}
-                  onChange={(e) =>
-                    setFixes((f) => ({ ...f, [item.id]: e.target.value.replace(/\D/g, '') }))
-                  }
-                  className="w-32 rounded-full border border-red-300 bg-white px-3 py-1 text-sm font-body text-brown focus:outline-none focus:border-orange"
-                  aria-label="Correct bill number"
-                />
-                <button
-                  onClick={() => fixAndResend(item)}
-                  className="bg-orange text-cream px-3 py-1 rounded-full text-xs font-body font-semibold hover:bg-orange-light transition"
-                >
-                  Fix and resend
-                </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                {fixKind(item) === 'bill' && (
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={20}
+                    value={fixes[item.id] ?? String(item.payload.bill_number ?? '')}
+                    onChange={(e) =>
+                      setFixes((f) => ({ ...f, [item.id]: e.target.value.replace(/\D/g, '') }))
+                    }
+                    className="w-32 rounded-full border border-red-300 bg-white px-3 py-1 text-sm font-body text-brown focus:outline-none focus:border-orange"
+                    aria-label="Correct bill number"
+                  />
+                )}
+                {fixKind(item) === 'group' && (
+                  <select
+                    value={fixes[item.id] ?? ''}
+                    onChange={(e) => setFixes((f) => ({ ...f, [item.id]: e.target.value }))}
+                    className="rounded-full border border-red-300 bg-white px-3 py-1 text-sm font-body text-brown focus:outline-none focus:border-orange"
+                    aria-label="Correct group"
+                  >
+                    <option value="">Pick the group</option>
+                    {groupOptions.map((g) => (
+                      <option key={g} value={g}>{g}</option>
+                    ))}
+                  </select>
+                )}
+                {fixKind(item) !== 'none' && (
+                  <button
+                    onClick={() => fixAndResend(item)}
+                    className="bg-orange text-cream px-3 py-1 rounded-full text-xs font-body font-semibold hover:bg-orange-light transition"
+                  >
+                    Fix and resend
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     if (window.confirm('Delete this feedback? This cannot be undone.')) removeItem(item.id)
@@ -111,6 +140,9 @@ export function OfflineQueueBar({ scope }: { scope: string }) {
                   Discard
                 </button>
               </div>
+              {fixKind(item) === 'none' && (
+                <p className="text-xs font-body text-red-800">This one cannot be corrected here. Discard it and enter it again.</p>
+              )}
             </div>
           ))}
         </div>
