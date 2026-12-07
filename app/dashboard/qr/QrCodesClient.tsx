@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import { ArrowLeft, FileDown, Copy, Check } from 'lucide-react'
+import { FileDown, Copy, Check } from 'lucide-react'
 import { Logo } from '@/components/Logo'
 import {
   BRANCHES,

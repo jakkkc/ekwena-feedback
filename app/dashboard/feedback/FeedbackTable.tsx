@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Download, Search, ChevronDown, ChevronUp, ArrowUpDown, RotateCcw } from 'lucide-react'
+import { Download, Search, ChevronDown, ChevronUp, ArrowUpDown, RotateCcw } from 'lucide-react'
 import { BRANCHES, OUTLETS, BRANCH_LABELS, OUTLET_LABELS } from '@/lib/venues'
 import { ResolveButton } from '../ResolveControls'
 import { QuickDates } from '../QuickDates'
@@ -288,7 +288,7 @@ export function FeedbackTable() {
   const selectCls =
     'rounded-full border border-beige bg-white px-3 py-2 text-sm font-body text-brown focus:outline-none focus:border-orange'
 
-  function SortHead({ label, k }: { label: string; k: SortKey }) {
+  function sortHead(label: string, k: SortKey) {
     const active = sortKey === k
     return (
       <button onClick={() => toggleSort(k)} className="flex items-center gap-1 font-semibold">
@@ -410,12 +410,12 @@ export function FeedbackTable() {
           <table className="w-full text-sm font-body text-brown min-w-[820px]">
             <thead>
               <tr className="text-left text-xs text-brown-light border-b border-beige">
-                <th className="p-3"><SortHead label="Date" k="date" /></th>
-                <th className="p-3"><SortHead label="Bill # / Group" k="bill" /></th>
+                <th className="p-3">{sortHead("Date", "date")}</th>
+                <th className="p-3">{sortHead("Bill # / Group", "bill")}</th>
                 <th className="p-3">Where</th>
                 <th className="p-3">Source</th>
-                <th className="p-3"><SortHead label="Overall" k="overall" /></th>
-                <th className="p-3"><SortHead label="NPS" k="nps" /></th>
+                <th className="p-3">{sortHead("Overall", "overall")}</th>
+                <th className="p-3">{sortHead("NPS", "nps")}</th>
                 <th className="p-3">Guest</th>
                 <th className="p-3">Status</th>
               </tr>

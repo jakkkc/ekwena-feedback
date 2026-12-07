@@ -1,18 +1,14 @@
 'use client'
 
 import { useEffect, useState, useCallback, useRef } from 'react'
-import { useRouter } from 'next/navigation'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   LineChart, Line, Legend, PieChart, Pie, Cell,
 } from 'recharts'
 import {
-  Star, MessageSquare, Users2, TrendingUp, LogOut, KeyRound, ThumbsUp,
+  Star, MessageSquare, Users2, TrendingUp, ThumbsUp,
   Compass, Award, AlertTriangle, Download, Activity, Smile, FileDown, QrCode, List, Sparkles,
 } from 'lucide-react'
-import { Logo } from '@/components/Logo'
-import { RosterManager } from './RosterManager'
-import { EventGroupsManager } from './EventGroupsManager'
 import { ResolveButton, ResolvedList, type ResolvedItem } from './ResolveControls'
 import { Tabs } from './Tabs'
 import { CompareTab } from './CompareTab'
@@ -101,7 +97,6 @@ type Stats = {
   needsAttentionCount: number
 }
 
-type StaffMember = { id: string; name: string; role: 'manager' | 'waiter'; branch: string | null }
 
 function StatCard({
   icon, label, value, href, onClick, delta,
@@ -174,6 +169,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   const [restored, setRestored] = useState(false)
   const [printAll, setPrintAll] = useState(false)
   const [prevStats, setPrevStats] = useState<Stats | null>(null)
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
+  const [stats, setStats] = useState<Stats | null>(null)
 
   function dlt(cur: number | null | undefined, prev: number | null | undefined, unit = '', better: 'high' | 'low' = 'high') {
     if (!prevStats || cur == null || prev == null) return undefined
@@ -200,9 +198,6 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
     const q = p.toString()
     return '/dashboard/feedback' + (q ? '?' + q : '')
   }
-  const [startDate, setStartDate] = useState('')
-  const [endDate, setEndDate] = useState('')
-  const [stats, setStats] = useState<Stats | null>(null)
   // The Groups tab only shows when there are event groups to look at.
   const showGroups = (stats?.groupOptions?.length ?? 0) > 0 || groupFilter !== 'all'
   const tab = tabState === 'groups' && stats && !showGroups ? 'overview' : tabState
@@ -212,18 +207,12 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
     (matchedPreset ? matchedPreset.label : customActive ? `${startDate || 'start'} to ${endDate || 'today'}` : 'All time') +
     (branchFilter !== 'all' ? ` · ${BRANCH_NAMES[branchFilter]}` : '') +
     (outletFilter !== 'all' ? ` · ${OUTLET_NAMES[outletFilter] || outletFilter}` : '')
-  const [staff, setStaff] = useState<StaffMember[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   // Which quick-date chip is on ("today", "week"...), so it can be recalculated on the next visit.
   const [rangeKey, setRangeKey] = useState('')
   const statsRequest = useRef(0)
-  const [editingStaffId, setEditingStaffId] = useState<string | null>(null)
-  const [newPin, setNewPin] = useState('')
-  const [pinError, setPinError] = useState('')
-  const [pinSaving, setPinSaving] = useState(false)
   const [generatingReport, setGeneratingReport] = useState(false)
-  const router = useRouter()
 
   const branchComparisonRef = useRef<HTMLDivElement>(null)
   const outletComparisonRef = useRef<HTMLDivElement>(null)
@@ -325,50 +314,6 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
     window.addEventListener('dashboard-refresh', onRefresh)
     return () => window.removeEventListener('dashboard-refresh', onRefresh)
   }, [loadStats])
-
-  useEffect(() => {
-    fetch('/api/staff')
-      .then((res) => (res.ok ? res.json() : { staff: [] }))
-      .then((data) => setStaff(data.staff || []))
-      .catch(() => {})
-  }, [])
-
-  async function handleLogout() {
-    try {
-      await fetch('/api/auth/logout', { method: 'POST' })
-    } catch {}
-    router.push('/login')
-  }
-
-  async function handleSavePin() {
-    if (!editingStaffId) return
-    if (!/^\d{4,6}$/.test(newPin)) {
-      setPinError('PIN must be 4-6 digits')
-      return
-    }
-    setPinSaving(true)
-    setPinError('')
-    let res: Response
-    try {
-      res = await fetch(`/api/staff/${editingStaffId}/pin`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ newPin }),
-      })
-    } catch {
-      setPinSaving(false)
-      setPinError('Could not reach the server. Check the connection and try again.')
-      return
-    }
-    setPinSaving(false)
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}))
-      setPinError(data.error || 'Failed to update PIN')
-      return
-    }
-    setEditingStaffId(null)
-    setNewPin('')
-  }
 
   async function handleDownloadReport() {
     if (!stats) return
