@@ -11,13 +11,22 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   const { id } = await params
-  const { newPin } = await req.json()
+  const body = await req.json().catch(() => null)
+  const newPin = body?.newPin
 
-  if (!newPin || !/^\d{4,6}$/.test(newPin)) {
+  if (typeof newPin !== 'string' || !/^\d{4,6}$/.test(newPin)) {
     return NextResponse.json({ error: 'PIN must be 4-6 digits' }, { status: 400 })
   }
 
   const supabase = createServiceClient()
+  const { data: target, error: findError } = await supabase.from('staff').select('name').eq('id', id).maybeSingle()
+  if (findError) {
+    return NextResponse.json({ error: 'Could not look up this account. Please try again.' }, { status: 500 })
+  }
+  if (!target) {
+    return NextResponse.json({ error: 'That account no longer exists.' }, { status: 404 })
+  }
+
   const { data: others } = await supabase.from('staff').select('id, pin_hash').neq('id', id)
   for (const o of others || []) {
     if (await bcrypt.compare(newPin, o.pin_hash)) {
@@ -27,7 +36,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       )
     }
   }
-  const { data: target } = await supabase.from('staff').select('name').eq('id', id).maybeSingle()
   const pin_hash = await bcrypt.hash(newPin, 10)
   const { error } = await supabase
     .from('staff')
@@ -38,6 +46,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
-  await logActivity(session, 'staff.pin_change', target?.name ?? id)
+  await logActivity(session, 'staff.pin_change', target.name)
   return NextResponse.json({ success: true })
 }
