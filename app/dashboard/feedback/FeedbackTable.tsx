@@ -51,6 +51,9 @@ const HOW_HEARD: Record<string, string> = {
 }
 
 const CATEGORY_FILTERS: Record<string, { label: string; get: (r: Row) => (number | null)[] }> = {
+  food: { label: 'Food Quality & Options', get: (r) => [r.food_rating] },
+  service: { label: 'Quality of Service', get: (r) => [r.service_rating] },
+  general: { label: 'General Ambiance', get: (r) => [r.ambiance_rating] },
   hostess: { label: 'Hostess Reception', get: (r) => [r.hostess_rating] },
   wifi: { label: 'Wifi Connectivity', get: (r) => [r.wifi_rating] },
   beverage: { label: 'Beverage Quality', get: (r) => [r.wait_time_rating] },

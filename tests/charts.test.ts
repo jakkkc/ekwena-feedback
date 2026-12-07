@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { areaAverages, rankStaff, starSpread } from '@/lib/areaStats'
+import { areaAverages, mostLowRatings, rankStaff, starSpread } from '@/lib/areaStats'
 import { computeDrivers, driverSummary } from '@/lib/drivers'
 import { MAX_AREAS, SERIES, seriesColor, toggleArea } from '@/lib/palette'
 import { addDays } from '@/lib/time'
@@ -61,6 +61,16 @@ test('area averages and star counts ignore unanswered ratings', () => {
   assert.deepEqual(spread.food, [0, 0, 0, 1, 1])
   assert.deepEqual(spread.service, [1, 1, 0, 0, 0])
   assert.deepEqual(spread.wifi, [0, 0, 0, 0, 0])
+})
+
+test('the area with the most low ratings is named, but not on a handful of ratings', () => {
+  const rows = Array.from({ length: 10 }, (_, i) => ({
+    food_rating: i < 2 ? 1 : 5, // 20% low
+    service_rating: i < 3 ? 2 : 4, // 30% low
+    wifi_rating: i < 9 ? 1 : null, // all low, but only 9 ratings
+  }))
+  assert.deepEqual(mostLowRatings(starSpread(rows)), { label: 'Service', percent: 30 })
+  assert.equal(mostLowRatings(starSpread([])), null)
 })
 
 test('only staff with 5 or more ratings are ranked', () => {

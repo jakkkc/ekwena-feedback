@@ -41,6 +41,18 @@ export function starSpread(rows: RatingRow[]) {
   })
 }
 
+// The area with the biggest share of 1-2 star ratings. Areas with only a few ratings are skipped.
+export function mostLowRatings(spread: { label: string; stars: number[] }[]) {
+  let worst: { label: string; percent: number } | null = null
+  for (const { label, stars } of spread) {
+    const total = stars.reduce((a, b) => a + b, 0)
+    if (total < COMPARE_MIN) continue
+    const percent = Math.round(((stars[0] + stars[1]) / total) * 100)
+    if (percent > (worst?.percent ?? 0)) worst = { label, percent }
+  }
+  return worst
+}
+
 // Staff with only a few ratings are not ranked: one 5-star response says very little.
 export const MIN_RATINGS_TO_RANK = 5
 

@@ -39,16 +39,14 @@ export const HELP = {
     title: 'Average rating by area',
     shows: 'The average stars, out of 5, for single areas, with the lowest area called out below.',
     from: FILTERED,
-    how: 'Each average counts only the guests who rated that area. Tap a card to see the matching feedback.',
-    careful:
-      'Food, Service and General Ambiance have no card here (see Spread of stars and the comparison charts), but one of them can still be named as the lowest area. ' +
-      'Wifi is never named as the lowest area.',
+    how: 'Each average counts only the guests who rated that area. Tap a card to read the low ratings for it.',
+    careful: 'Wifi is never named as the lowest area.',
   },
   stars: {
     title: 'Spread of stars',
-    shows: 'For every area, how many ratings were low (1-2 stars), middling (3) or good (4-5).',
+    shows: 'For every area, how its ratings split from 1 star to 5 stars.',
     from: FILTERED,
-    how: 'Each bar is all the ratings for that area. The text on the right is the share that were low, with the number of ratings in brackets.',
+    how: `Each bar is all the ratings for that area, and each part shows its share (parts under 10% are not labelled). The sentence above names the area with the most 1-2 star ratings, among areas with at least ${COMPARE_MIN} ratings.`,
     careful: 'Two areas can have the same average and very different bars: one may have many 1 star ratings hidden by many 5s.',
   },
   splits: {

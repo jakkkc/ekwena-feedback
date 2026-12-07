@@ -11,6 +11,15 @@ export const GOOD = '#6D4C41' // 4-5 stars, promoters, strengths
 export const PREVIOUS = '#B8AFA8' // dashed previous-period lines
 export const OFF = '#D9CDC2' // the dot on a switched-off chip
 
+// 1 star to 5 stars, with a readable text colour on each.
+export const STAR_COLORS = [
+  { bar: LOW, text: '#FFFDF9' },
+  { bar: '#E0A670', text: '#3E2723' },
+  { bar: MID, text: '#3E2723' },
+  { bar: '#A1887F', text: '#3E2723' },
+  { bar: GOOD, text: '#FFFDF9' },
+]
+
 // The colour of a switched-on area: its position in the list of what is switched on.
 export function seriesColor<T>(selected: T[], key: T) {
   const i = selected.indexOf(key)

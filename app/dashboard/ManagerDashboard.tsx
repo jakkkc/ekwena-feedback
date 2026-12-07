@@ -17,6 +17,7 @@ import { AREAS, autoGranularity, npsPoints, previousCounts, previousNps, previou
 import { MIN_FOR_AVERAGE, MIN_RATINGS_TO_RANK, RATED_AREAS } from '@/lib/areaStats'
 import { HELP, HELP_LINES, type HelpEntry } from '@/lib/help'
 import { SectionTitle } from './SectionTitle'
+import { StarSpread } from './StarSpread'
 import { pdfSafe } from '@/lib/pdfText'
 import { GOOD, LOW, MID, MAX_AREAS, OFF, PREVIOUS, seriesColor, toggleArea } from '@/lib/palette'
 import { DRIVER_MIN_PAIRS, driverSummary, type Drivers } from '@/lib/drivers'
@@ -173,9 +174,10 @@ function downloadCSV(rows: Stats['guestList']) {
   URL.revokeObjectURL(url)
 }
 
-// Only areas the Feedback page can filter by are links.
-const AREA_FILTERS: Partial<Record<RatedArea, string>> = {
-  hostess: 'hostess', beverage: 'beverage', menu: 'menu', wifi: 'wifi', ambiance: 'ambiance', cleanliness: 'ambiance',
+// The Feedback page's filter for each area.
+const AREA_FILTERS: Record<RatedArea, string> = {
+  food: 'food', service: 'service', ambiance: 'general', hostess: 'hostess',
+  beverage: 'beverage', menu: 'menu', wifi: 'wifi', cleanliness: 'ambiance',
 }
 
 export function ManagerDashboard({ managerName }: { managerName: string }) {
@@ -1185,6 +1187,9 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
             <div className="flex flex-col gap-3">
               <SectionTitle help="areas" now={rightNow}>Average rating by area</SectionTitle>
   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <StatCard icon={<Star size={18} />} label="Food Quality & Options" value={stats.avgFoodQuality || '—'} href={feedbackLink({ cat: 'food' })} />
+                <StatCard icon={<Star size={18} />} label="Quality of Service" value={stats.avgService || '—'} href={feedbackLink({ cat: 'service' })} />
+                <StatCard icon={<Star size={18} />} label="General Ambiance" value={stats.avgGeneralAmbiance || '—'} href={feedbackLink({ cat: 'general' })} />
                 <StatCard icon={<Star size={18} />} label="Hostess Reception" value={stats.avgHostess || '—'} href={feedbackLink({ cat: 'hostess' })} />
                 <StatCard icon={<Star size={18} />} label="Beverage Quality" value={stats.avgBeverage || '—'} href={feedbackLink({ cat: 'beverage' })} />
                 <StatCard icon={<Star size={18} />} label="Wifi Connectivity" value={stats.avgWifi || '—'} href={feedbackLink({ cat: 'wifi' })} />
@@ -1233,52 +1238,7 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
 
             <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
               <SectionTitle help="stars" now={rightNow} className="mb-1">Spread of stars</SectionTitle>
-              <p className="text-xs text-brown-light font-body mb-4">
-                How many ratings in each area were low, middling or good.
-              </p>
-              <div className="flex flex-wrap gap-4 mb-3 text-xs font-body text-brown">
-                {[[LOW, 'Low (1-2 stars)'], [MID, 'Middling (3)'], [GOOD, 'Good (4-5)']].map(([color, label]) => (
-                  <span key={label} className="flex items-center gap-1.5">
-                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: color }} />
-                    {label}
-                  </span>
-                ))}
-              </div>
-              <div className="flex flex-col gap-2">
-                {stats.starSpread.map((row) => {
-                  const total = row.stars.reduce((a, b) => a + b, 0)
-                  const low = row.stars[0] + row.stars[1]
-                  const mid = row.stars[2]
-                  const good = row.stars[3] + row.stars[4]
-                  const pct = (n: number) => (total ? (n / total) * 100 : 0)
-                  const cat = AREA_FILTERS[row.key]
-                  const content = (
-                    <>
-                      <span className="w-24 shrink-0 text-xs font-body text-brown">{row.label}</span>
-                      <span
-                        className="flex-1 flex h-3.5 rounded-full overflow-hidden bg-beige"
-                        role="img"
-                        aria-label={`${row.label}: ${low} low, ${mid} middling, ${good} good, out of ${total}`}
-                        title={row.stars.map((n, i) => `${i + 1} star: ${n}`).join(' · ')}
-                      >
-                        <span style={{ width: `${pct(low)}%`, background: LOW }} />
-                        <span style={{ width: `${pct(mid)}%`, background: MID }} />
-                        <span style={{ width: `${pct(good)}%`, background: GOOD }} />
-                      </span>
-                      <span className="w-28 shrink-0 text-right text-xs font-body text-brown-light">
-                        {total ? `${Math.round(pct(low))}% low (${total})` : 'No ratings'}
-                      </span>
-                    </>
-                  )
-                  return cat && total ? (
-                    <a key={row.key} href={feedbackLink({ cat })} className="flex items-center gap-3 rounded-lg hover:bg-beige-light transition">
-                      {content}
-                    </a>
-                  ) : (
-                    <div key={row.key} className="flex items-center gap-3">{content}</div>
-                  )
-                })}
-              </div>
+              <StarSpread spread={stats.starSpread} hrefFor={(area) => feedbackLink({ cat: AREA_FILTERS[area] })} />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
