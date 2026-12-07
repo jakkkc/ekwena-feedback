@@ -1,3 +1,4 @@
+import { contactKey } from '@/lib/contact'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSession } from '@/lib/session'
@@ -52,10 +53,6 @@ function allCategoriesOverallOf(f: FeedbackRow) {
   if (f.value_rating != null) values.push(f.value_rating)
   if (f.wait_time_rating != null) values.push(f.wait_time_rating)
   return values.reduce((a, b) => a + b, 0) / values.length
-}
-
-function normalizeContact(value: string) {
-  return value.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()
 }
 
 const HOW_HEARD_LABELS: Record<string, string> = {
@@ -359,7 +356,7 @@ export async function GET(req: NextRequest) {
   const contactCounts: Record<string, number> = {}
   guestRows.forEach((f) => {
     if (!f.guest_phone) return
-    const norm = normalizeContact(f.guest_phone)
+    const norm = contactKey(f.guest_phone)
     contactCounts[norm] = (contactCounts[norm] || 0) + 1
   })
   const guestList = guestRows.map((f) => ({
@@ -368,7 +365,7 @@ export async function GET(req: NextRequest) {
     branch: f.branch,
     outlet: f.outlet,
     createdAt: f.created_at,
-    isRepeat: f.guest_phone ? contactCounts[normalizeContact(f.guest_phone)] > 1 : false,
+    isRepeat: f.guest_phone ? contactCounts[contactKey(f.guest_phone)] > 1 : false,
   }))
   const repeatGuestCount = Object.values(contactCounts).filter((c) => c > 1).length
 
