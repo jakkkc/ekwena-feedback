@@ -5,7 +5,7 @@ import { HELP, HELP_LINES, type HelpEntry, type HelpKey } from '@/lib/help'
 
 const entries = Object.entries(HELP) as [HelpKey, HelpEntry][]
 
-test('every explanation is complete and uses characters the PDF can print', () => {
+test('every explanation is complete and uses plain characters', () => {
   for (const [key, entry] of entries) {
     for (const text of [entry.title, ...HELP_LINES.map(([, field]) => entry[field])]) {
       assert.ok(text.trim(), key)

@@ -5,7 +5,6 @@ import { Info, X } from 'lucide-react'
 import { HELP, HELP_LINES, type HelpEntry, type HelpKey } from '@/lib/help'
 
 // A section heading with an ⓘ button that explains how the section is worked out.
-// Both the button and the panel are left out of the PDF's chart pictures.
 const heading = 'text-[11px] font-semibold uppercase tracking-wide text-orange'
 
 export function SectionTitle({
@@ -30,7 +29,6 @@ export function SectionTitle({
         <h2 className={`flex items-center gap-2 ${titleClass}`}>{children}</h2>
         <button
           type="button"
-          data-html2canvas-ignore
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-controls={id}
@@ -41,7 +39,7 @@ export function SectionTitle({
         </button>
       </div>
       {open && (
-        <div id={id} data-html2canvas-ignore className="mt-2 rounded-xl border border-beige bg-white p-3 text-brown font-body text-xs leading-relaxed">
+        <div id={id} className="mt-2 rounded-xl border border-beige bg-white p-3 text-brown font-body text-xs leading-relaxed">
           <div className="flex items-start justify-between gap-2 mb-1">
             <p className="text-sm font-semibold">How “{entry.title}” is worked out</p>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close explanation" className="shrink-0 p-1">

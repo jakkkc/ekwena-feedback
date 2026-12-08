@@ -108,7 +108,7 @@ export function Hint({
       )}
       {place &&
         createPortal(
-          <div id={id} role="tooltip" data-html2canvas-ignore className="pointer-events-none fixed z-50 flex justify-center" style={{ ...place, width: `min(${WIDTH}px, calc(100vw - 16px))` }}>
+          <div id={id} role="tooltip" className="pointer-events-none fixed z-50 flex justify-center" style={{ ...place, width: `min(${WIDTH}px, calc(100vw - 16px))` }}>
             <TipCard {...tip} />
           </div>,
           document.body

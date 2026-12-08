@@ -1,7 +1,7 @@
-// The "How is this worked out?" text for every dashboard section, shown behind the ⓘ buttons and
-// at the end of the PDF report. Edit the wording here. If a calculation changes, change its text too.
+// The "How is this worked out?" text for every dashboard section, shown behind the ⓘ buttons.
+// Edit the wording here. If a calculation changes, change its text too.
 //
-// Keep to ordinary characters: the PDF's font cannot draw stars or arrows.
+// Keep to ordinary characters, without stars or arrows.
 import {
   BEST_LIMIT, COMMENTS_LIMIT, COMPARE_MIN, ATTENTION_LIMIT, LOW_SAMPLE, MIN_FOR_AVERAGE, MIN_RATINGS_TO_RANK,
 } from '@/lib/areaStats'
