@@ -1,5 +1,6 @@
 import { areaAverages, rankStaff, starSpread, ATTENTION_LIMIT, BEST_LIMIT, COMMENTS_LIMIT, COMPARE_MIN } from '@/lib/areaStats'
 import { computeDrivers } from '@/lib/drivers'
+import { channelRow } from '@/lib/channels'
 import { contactKey } from '@/lib/contact'
 import { countThemes } from '@/lib/themes'
 import { OUTLET_LABELS } from '@/lib/venues'
@@ -299,17 +300,6 @@ export async function GET(req: NextRequest) {
   const detractors = npsResponses.filter((f) => (f.nps_score as number) <= 6).length
   const npsScore = npsResponses.length > 0 ? Math.round(((promoters - detractors) / npsResponses.length) * 100) : null
 
-  // --- How heard ---
-  const howHeardCounts: Record<string, number> = {}
-  filtered.forEach((f) => {
-    if (!f.how_heard) return
-    howHeardCounts[f.how_heard] = (howHeardCounts[f.how_heard] || 0) + 1
-  })
-  const howHeard = Object.entries(howHeardCounts).map(([key, count]) => ({
-    label: HOW_HEARD_LABELS[key] || key,
-    count,
-  }))
-
   // --- Staff leaderboard (based on who served the guest) ---
   // A guest can name several staff. Each named person gets the full response,
   // counted once, so staff are rated individually and never as a group.
@@ -457,6 +447,18 @@ export async function GET(req: NextRequest) {
     a.length >= COMPARE_MIN && b.length >= COMPARE_MIN
       ? [{ key, aLabel, bLabel, aAvg: pooled(a), bAvg: pooled(b), aCount: a.length, bCount: b.length }]
       : []
+  // --- How guests heard about us, and how their feedback was collected ---
+  const heardKeys = [...new Set(filtered.map((f) => f.how_heard).filter((v): v is string => !!v))]
+  const howHeard = heardKeys
+    .map((key) => channelRow(key, HOW_HEARD_LABELS[key] || key, filtered.filter((f) => f.how_heard === key), pooled))
+    .sort((a, b) => b.count - a.count)
+  // Anything not sent from the guest QR code was entered on a tablet.
+  const collectionMethods = filtered.length
+    ? [
+        channelRow('qr', 'Guest QR', filtered.filter((f) => f.source === 'qr'), pooled),
+        channelRow('tablet', 'Tablet', filtered.filter((f) => f.source !== 'qr'), pooled),
+      ]
+    : []
   const comparisonLines = [
     ...splitLine(
       'guest',
@@ -543,6 +545,7 @@ export async function GET(req: NextRequest) {
     recentComments,
     nps: { score: npsScore, promoters, passives, detractors, responses: npsResponses.length },
     howHeard,
+    collectionMethods,
     staffLeaderboard,
     collectionVolume,
     needsAttention,

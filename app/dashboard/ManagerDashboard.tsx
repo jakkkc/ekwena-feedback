@@ -24,6 +24,8 @@ import {
 } from '@/lib/tips'
 import { StarSpread } from './StarSpread'
 import { CommentThemes, type ThemeResult } from './CommentThemes'
+import { ChannelRows } from './ChannelRows'
+import type { ChannelRow } from '@/lib/channels'
 import { GOOD, LOW, MID, MAX_AREAS, OFF, PREVIOUS, seriesColor, toggleArea } from '@/lib/palette'
 import { DRIVER_MIN_PAIRS, driverSummary, type Drivers } from '@/lib/drivers'
 import { addDays, daysBetween, fmtDate, fmtDateTime, todayNairobi } from '@/lib/time'
@@ -77,7 +79,8 @@ type Stats = {
   csat: { percent: number | null; satisfiedCount: number; totalRatings: number }
   npsTrend: NpsDay[]
   nps: { score: number | null; promoters: number; passives: number; detractors: number; responses: number }
-  howHeard: { label: string; count: number }[]
+  howHeard: ChannelRow[]
+  collectionMethods: ChannelRow[]
   comparisonLines: {
     key: string; aLabel: string; bLabel: string
     aAvg: number; bAvg: number; aCount: number; bCount: number
@@ -436,7 +439,6 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
   }))
   const comparedAreas = RATED_AREAS.filter((a) => compareAreas.includes(a.key))
   const starsOf = (key: RatedArea) => stats?.starSpread.find((r) => r.key === key)?.stars ?? [0, 0, 0, 0, 0]
-  const howHeardTotal = stats?.howHeard.reduce((a, h) => a + h.count, 0) ?? 0
   const collectedTotal = stats?.collectionVolume.reduce((a, c) => a + c.count, 0) ?? 0
 
   return (
@@ -1094,90 +1096,69 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
               )}
             </div>
 
-            <div className="grid md:grid-cols-2 gap-6">
-              <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-                <SectionTitle help="npsBreakdown" now={rightNow} className="mb-4">
-                  <ThumbsUp size={18} /> NPS Breakdown
-                </SectionTitle>
-                {stats.nps.responses === 0 ? (
-                  <p className="text-brown-light text-sm font-body">No NPS responses yet.</p>
-                ) : (
-                  <div className="flex flex-col sm:flex-row items-center gap-4">
-                    <div className="w-32 h-32 shrink-0 relative">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Tooltip
-                            {...chartTip<{ name: string; value: number }>((p) => npsGroupTip(p.name, p.value, stats.nps.responses))}
-                            allowEscapeViewBox={{ x: true, y: true }}
-                          />
-                          <Pie
-                            data={[
-                              { name: 'Promoters', value: stats.nps.promoters },
-                              { name: 'Passives', value: stats.nps.passives },
-                              { name: 'Detractors', value: stats.nps.detractors },
-                            ]}
-                            dataKey="value"
-                            innerRadius={38}
-                            outerRadius={58}
-                            startAngle={90}
-                            endAngle={-270}
-                          >
-                            <Cell fill={GOOD} />
-                            <Cell fill={MID} />
-                            <Cell fill={LOW} />
-                          </Pie>
-                        </PieChart>
-                      </ResponsiveContainer>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                        <span className="text-2xl font-heading text-brown">{stats.nps.score ?? '—'}</span>
-                        <span className="text-[10px] text-brown-light font-body">{npsLabel(stats.nps.score)}</span>
-                      </div>
-                    </div>
-                    <div className="flex flex-col gap-2 flex-1 w-full">
-                      <Hint tip={npsGroupTip('Promoters', stats.nps.promoters, stats.nps.responses)} className="flex justify-between text-sm font-body">
-                        <span className="text-brown flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: GOOD }} />
-                          Promoters (9–10)
-                        </span>
-                        <span className="text-brown-light">{stats.nps.promoters}</span>
-                      </Hint>
-                      <Hint tip={npsGroupTip('Passives', stats.nps.passives, stats.nps.responses)} className="flex justify-between text-sm font-body">
-                        <span className="text-brown flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: MID }} />
-                          Passives (7–8)
-                        </span>
-                        <span className="text-brown-light">{stats.nps.passives}</span>
-                      </Hint>
-                      <Hint tip={npsGroupTip('Detractors', stats.nps.detractors, stats.nps.responses)} className="flex justify-between text-sm font-body">
-                        <span className="text-brown flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: LOW }} />
-                          Detractors (0–6)
-                        </span>
-                        <span className="text-brown-light">{stats.nps.detractors}</span>
-                      </Hint>
+            <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
+              <SectionTitle help="npsBreakdown" now={rightNow} className="mb-4">
+                <ThumbsUp size={18} /> NPS Breakdown
+              </SectionTitle>
+              {stats.nps.responses === 0 ? (
+                <p className="text-brown-light text-sm font-body">No NPS responses yet.</p>
+              ) : (
+                <div className="flex flex-col sm:flex-row items-center gap-4">
+                  <div className="w-32 h-32 shrink-0 relative">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Tooltip
+                          {...chartTip<{ name: string; value: number }>((p) => npsGroupTip(p.name, p.value, stats.nps.responses))}
+                          allowEscapeViewBox={{ x: true, y: true }}
+                        />
+                        <Pie
+                          data={[
+                            { name: 'Promoters', value: stats.nps.promoters },
+                            { name: 'Passives', value: stats.nps.passives },
+                            { name: 'Detractors', value: stats.nps.detractors },
+                          ]}
+                          dataKey="value"
+                          innerRadius={38}
+                          outerRadius={58}
+                          startAngle={90}
+                          endAngle={-270}
+                        >
+                          <Cell fill={GOOD} />
+                          <Cell fill={MID} />
+                          <Cell fill={LOW} />
+                        </Pie>
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                      <span className="text-2xl font-heading text-brown">{stats.nps.score ?? '—'}</span>
+                      <span className="text-[10px] text-brown-light font-body">{npsLabel(stats.nps.score)}</span>
                     </div>
                   </div>
-                )}
-              </div>
-
-              <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
-                <SectionTitle help="howHeard" now={rightNow} className="mb-4">
-                  <Compass size={18} /> How Guests Hear About Us
-                </SectionTitle>
-                {stats.howHeard.length === 0 ? (
-                  <p className="text-brown-light text-sm font-body">No data yet.</p>
-                ) : (
-                  <ResponsiveContainer width="100%" height={180}>
-                    <BarChart data={stats.howHeard} layout="vertical">
-                      <CartesianGrid strokeDasharray="3 3" stroke="#F3E5D3" />
-                      <XAxis type="number" stroke="#5D4037" fontSize={12} allowDecimals={false} />
-                      <YAxis type="category" dataKey="label" stroke="#5D4037" fontSize={12} width={90} />
-                      <Tooltip {...chartTip<{ label: string; count: number }>((p) => shareTip(p.label, 'Guests', p.count, howHeardTotal, 'Of the guests who answered this question.'))} />
-                      <Bar dataKey="count" fill="#BF6B34" radius={[0, 6, 6, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                )}
-              </div>
+                  <div className="flex flex-col gap-2 flex-1 w-full">
+                    <Hint tip={npsGroupTip('Promoters', stats.nps.promoters, stats.nps.responses)} className="flex justify-between text-sm font-body">
+                      <span className="text-brown flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: GOOD }} />
+                        Promoters (9–10)
+                      </span>
+                      <span className="text-brown-light">{stats.nps.promoters}</span>
+                    </Hint>
+                    <Hint tip={npsGroupTip('Passives', stats.nps.passives, stats.nps.responses)} className="flex justify-between text-sm font-body">
+                      <span className="text-brown flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: MID }} />
+                        Passives (7–8)
+                      </span>
+                      <span className="text-brown-light">{stats.nps.passives}</span>
+                    </Hint>
+                    <Hint tip={npsGroupTip('Detractors', stats.nps.detractors, stats.nps.responses)} className="flex justify-between text-sm font-body">
+                      <span className="text-brown flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: LOW }} />
+                        Detractors (0–6)
+                      </span>
+                      <span className="text-brown-light">{stats.nps.detractors}</span>
+                    </Hint>
+                  </div>
+                </div>
+              )}
             </div>
 
               </>
@@ -1185,6 +1166,34 @@ export function ManagerDashboard({ managerName }: { managerName: string }) {
 
             {tab === 'people' && (
               <>
+            <div className="grid md:grid-cols-2 gap-6">
+              <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
+                <SectionTitle help="howHeard" now={rightNow} className="mb-4">
+                  <Compass size={18} /> How Guests Hear About Us
+                </SectionTitle>
+                {stats.howHeard.length === 0 ? (
+                  <p className="text-brown-light text-sm font-body">No data yet.</p>
+                ) : (
+                  <ChannelRows rows={stats.howHeard} />
+                )}
+              </div>
+
+              <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
+                <SectionTitle help="source" now={rightNow} className="mb-4">How Feedback Was Collected</SectionTitle>
+                {stats.collectionMethods.length === 0 ? (
+                  <p className="text-brown-light text-sm font-body">No data yet.</p>
+                ) : (
+                  <ChannelRows
+                    rows={stats.collectionMethods}
+                    href={(r) => {
+                      const link = feedbackLink()
+                      return `${link}${link.includes('?') ? '&' : '?'}source=${r.key}`
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+
             <div className="grid md:grid-cols-2 gap-6">
               <div className="bg-cream rounded-2xl p-4 md:p-6 shadow-sm">
                 <SectionTitle help="leaderboard" now={rightNow} className="mb-4">

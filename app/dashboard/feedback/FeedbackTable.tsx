@@ -157,6 +157,8 @@ export function FeedbackTable() {
       if (f) setFrom(f)
       const t = p.get('to')
       if (t) setTo(t)
+      const so = p.get('source')
+      if (so === 'qr' || so === 'tablet') setSource(so)
       const sf = p.get('staff')
       if (sf) setStaff(sf)
       const c = p.get('cat')

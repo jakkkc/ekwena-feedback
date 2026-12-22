@@ -138,10 +138,21 @@ export const HELP = {
   },
   howHeard: {
     title: 'How Guests Hear About Us',
-    shows: 'Where guests say they heard about you.',
+    shows: 'Where guests say they heard about you, and how happy each group is.',
     from: FILTERED,
-    how: 'A count of each answer to the question on the feedback form.',
-    careful: 'Guests who skipped the question are not shown, so the bars can add up to less than Total Feedback.',
+    how:
+      'Each answer to the question on the feedback form: how many gave it, their share, average star rating (every area except Wifi) and NPS. ' +
+      `A group needs ${MIN_FOR_AVERAGE} responses before an average is shown. "Lowest" marks the group with the lowest average.`,
+    careful: 'Guests who skipped the question are not shown, so the counts can add up to less than Total Feedback.',
+  },
+  source: {
+    title: 'How Feedback Was Collected',
+    shows: 'Guest QR against tablet: how many came in each way, and how happy those guests are.',
+    from: FILTERED,
+    how:
+      '"Guest QR" is what guests sent from the QR code; "Tablet" is everything else. Average is every star rating except Wifi. ' +
+      `A group needs ${MIN_FOR_AVERAGE} responses before an average is shown. Tap a name to read those responses.`,
+    careful: 'The two groups may not be the same kind of guest, so a gap does not prove that the method caused it.',
   },
   leaderboard: {
     title: 'Staff Leaderboard',

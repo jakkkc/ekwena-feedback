@@ -281,6 +281,19 @@ export function shareTip(title: string, label: string, n: number, total: number,
 
 // --- People, groups, comments ---
 
+export function channelTip(
+  r: { label: string; count: number; avg: number | null; nps: number | null },
+  total: number
+): TipData {
+  const rows: TipRow[] = [
+    { label: 'Responses', value: r.count, color: '#BF6B34' },
+    { label: 'Share', value: `${percent(r.count, total)}%` },
+  ]
+  if (r.avg != null) rows.push({ label: 'Average rating', value: `${r.avg} / 5` })
+  if (r.nps != null) rows.push({ label: 'NPS', value: r.nps })
+  return { title: r.label, rows, note: r.avg != null ? 'Average of every star rating these guests gave, except Wifi.' : undefined }
+}
+
 export function staffTip(
   s: {
     name: string
