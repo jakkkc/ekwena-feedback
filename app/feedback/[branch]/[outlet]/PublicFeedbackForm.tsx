@@ -5,6 +5,7 @@ import { newSubmissionId } from '@/lib/offlineQueue'
 import { usesGroupName, MAX_RESPONSES_PER_BILL } from '@/lib/venues'
 import { Logo } from '@/components/Logo'
 import { StarRating } from '@/components/StarRating'
+import { OccasionGreeting, OccasionStrip, useOccasion } from '@/components/Occasion'
 import { GOOGLE_REVIEW_LINKS, type Branch } from '@/lib/venues'
 
 const HOW_HEARD_OPTIONS: { value: string; label: string }[] = [
@@ -29,6 +30,7 @@ export function PublicFeedbackForm({
 }) {
   const TOTAL_STEPS = 5
   const [phase, setPhase] = useState<'form' | 'thankyou'>('form')
+  const occasion = useOccasion()
   const [step, setStep] = useState(1)
   const [roster, setRoster] = useState<RosterGroup[]>([])
 
@@ -199,11 +201,13 @@ export function PublicFeedbackForm({
   if (phase === 'thankyou') {
     return (
       <main className="min-h-dvh bg-beige-light flex flex-col items-center justify-center gap-6 p-6 text-center">
+        <OccasionStrip occasion={occasion} />
         <Logo size={120} />
         <h1 className="text-3xl font-heading text-brown">Thank You!</h1>
         <p className="text-brown-light max-w-sm">
           We appreciate your feedback and hope you enjoyed your time at {outletName}.
         </p>
+        <OccasionGreeting occasion={occasion} variant="thanks" />
 
         <div className="w-full max-w-sm bg-cream rounded-3xl p-6 shadow-sm flex flex-col items-center gap-4">
           <p className="text-brown font-body text-sm">
@@ -225,7 +229,9 @@ export function PublicFeedbackForm({
 
   return (
     <main className="min-h-dvh bg-beige-light flex flex-col items-center p-5 gap-5">
+      <OccasionStrip occasion={occasion} />
       <Logo size={80} />
+      {step === 1 && <OccasionGreeting occasion={occasion} variant="welcome" />}
 
       <div className="text-center">
         <h1 className="text-2xl font-heading text-brown">How was your visit?</h1>

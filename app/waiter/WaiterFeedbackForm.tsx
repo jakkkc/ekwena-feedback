@@ -5,6 +5,7 @@ import { usesGroupName, MAX_RESPONSES_PER_BILL } from '@/lib/venues'
 import { useRouter } from 'next/navigation'
 import { Logo } from '@/components/Logo'
 import { StarRating } from '@/components/StarRating'
+import { OccasionGreeting, OccasionStrip, useOccasion } from '@/components/Occasion'
 import QRCode from 'qrcode'
 import { GOOGLE_REVIEW_LINKS, isBranch } from '@/lib/venues'
 import { OfflineQueueBar } from './OfflineQueueBar'
@@ -34,6 +35,7 @@ export function WaiterFeedbackForm({
 }) {
   const TOTAL_STEPS = 5
   const [phase, setPhase] = useState<'form' | 'thankyou'>('form')
+  const occasion = useOccasion()
   const reviewLink = branchKey && isBranch(branchKey) ? GOOGLE_REVIEW_LINKS[branchKey] : null
   const [reviewQr, setReviewQr] = useState('')
   useEffect(() => {
@@ -252,11 +254,13 @@ export function WaiterFeedbackForm({
   if (phase === 'thankyou') {
     return (
       <main className="min-h-screen bg-beige-light flex flex-col items-center justify-center gap-6 p-8 text-center">
+        <OccasionStrip occasion={occasion} />
         <Logo size={120} />
         <h1 className="text-3xl font-heading text-brown">Thank You!</h1>
         <p className="text-brown-light max-w-sm">
           We appreciate your feedback and hope you enjoyed your time at Ekwena.
         </p>
+        <OccasionGreeting occasion={occasion} variant="thanks" />
         {queuedNotice && (
           <p className="text-xs text-brown-light font-body max-w-sm bg-orange/10 rounded-2xl px-4 py-2">
             No connection right now. This feedback is saved on the tablet and will send automatically.
@@ -296,6 +300,7 @@ export function WaiterFeedbackForm({
 
   return (
     <main className="min-h-screen bg-beige-light flex flex-col items-center p-6 gap-6">
+      <OccasionStrip occasion={occasion} />
       <div className="w-full max-w-md flex justify-between items-center">
         <div className="text-xs text-brown-light font-body">
           <p>{collectedByName}</p>
@@ -314,6 +319,7 @@ export function WaiterFeedbackForm({
       <OfflineQueueBar scope={scope} groupOptions={groupOptions} />
 
       <Logo size={80} />
+      {step === 1 && <OccasionGreeting occasion={occasion} variant="welcome" />}
 
       <div className="text-center">
         <h1 className="text-2xl font-heading text-brown">How was Ekwena?</h1>
